@@ -5,7 +5,7 @@
     "ServerScriptService": {
       "$className": "ServerScriptService",
       "Templo": {
-        "$path": "src/server/Templo.server.luau"
+        "$path": "src/server/Templo"
       }
     }
   }

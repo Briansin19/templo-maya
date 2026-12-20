@@ -1,0 +1,268 @@
+--[[
+	Jugadores: oro, etapa (checkpoints), reaparecer en el checkpoint,
+	estadísticas de la ronda y guardado con DataStore.
+
+	Lo que se guarda por jugador: oro, rondas completadas y mejor tiempo.
+	Si el DataStore no responde (p. ej. en Studio sin "Enable Studio Access
+	to API Services"), el juego sigue funcionando pero esa sesión no se guarda,
+	para no borrarle el progreso a nadie.
+]]
+
+local Players = game:GetService("Players")
+local DataStoreService = game:GetService("DataStoreService")
+
+local Util = require(script.Parent.Util)
+
+local Jugadores = {}
+
+local NOMBRE_ALMACEN = "TemploMaya_v1" -- si cambias el formato de los datos, sube la versión
+local AUTOGUARDADO = 120 -- segundos
+
+local almacen: DataStore? = nil
+do
+	local ok, resultado = pcall(function()
+		return DataStoreService:GetDataStore(NOMBRE_ALMACEN)
+	end)
+	if ok then
+		almacen = resultado
+	else
+		warn("[Jugadores] DataStore no disponible: " .. tostring(resultado))
+	end
+end
+
+type Perfil = { rondas: number, mejorTiempo: number? }
+type Ronda = { inicio: number, muertes: number, oro: number, llego: boolean }
+
+local checkpointDe: { [Player]: CFrame } = {}
+local perfilDe: { [Player]: Perfil } = {}
+local cargado: { [Player]: boolean } = {} -- solo se guarda si se cargó bien
+local rondaDe: { [Player]: Ronda } = {}
+
+local function clave(jugador: Player): string
+	return "j_" .. jugador.UserId
+end
+
+local function nuevaRonda(): Ronda
+	return { inicio = os.clock(), muertes = 0, oro = 0, llego = false }
+end
+
+----------------------------------------------------------------------
+-- Guardado
+----------------------------------------------------------------------
+
+local function cargar(jugador: Player)
+	local stats = jugador:WaitForChild("leaderstats")
+	if not almacen then
+		return
+	end
+	for intento = 1, 3 do
+		local ok, resultado = pcall(function()
+			return almacen:GetAsync(clave(jugador))
+		end)
+		if ok then
+			local d = if type(resultado) == "table" then resultado else {}
+			-- Se suma por si ganó algo de oro mientras cargaba
+			stats.Oro.Value += d.oro or 0
+			perfilDe[jugador] = { rondas = d.rondas or 0, mejorTiempo = d.mejorTiempo }
+			cargado[jugador] = true
+			return
+		end
+		warn(string.format("[Jugadores] No se pudo cargar a %s (intento %d): %s", jugador.Name, intento, tostring(resultado)))
+		if intento < 3 then
+			task.wait(2)
+		end
+	end
+	Util.aviso("No se pudo cargar tu progreso. Esta partida no se guardará.", 6, jugador)
+end
+
+local function guardar(jugador: Player)
+	if not almacen or not cargado[jugador] then
+		return
+	end
+	local stats = jugador:FindFirstChild("leaderstats")
+	local perfil = perfilDe[jugador]
+	if not stats or not perfil then
+		return
+	end
+	local datos = {
+		oro = stats.Oro.Value,
+		rondas = perfil.rondas,
+		mejorTiempo = perfil.mejorTiempo,
+	}
+	local ok, err = pcall(function()
+		almacen:SetAsync(clave(jugador), datos)
+	end)
+	if not ok then
+		warn("[Jugadores] No se pudo guardar a " .. jugador.Name .. ": " .. tostring(err))
+	end
+end
+
+----------------------------------------------------------------------
+-- Entrar / aparecer / salir
+----------------------------------------------------------------------
+
+local function alAparecer(jugador: Player, personaje: Model)
+	local humanoide = personaje:WaitForChild("Humanoid") :: Humanoid
+	humanoide.Died:Connect(function()
+		local r = rondaDe[jugador]
+		if r then
+			r.muertes += 1
+		end
+	end)
+
+	local destino = checkpointDe[jugador]
+	if destino then
+		personaje:WaitForChild("HumanoidRootPart")
+		task.wait() -- deja que Roblox termine de colocarlo en el spawn
+		personaje:PivotTo(destino)
+	end
+end
+
+local function alEntrar(jugador: Player)
+	perfilDe[jugador] = { rondas = 0, mejorTiempo = nil }
+	rondaDe[jugador] = nuevaRonda()
+
+	local stats = Instance.new("Folder")
+	stats.Name = "leaderstats" -- este nombre exacto hace que salga en la lista de jugadores
+	stats.Parent = jugador
+
+	local oro = Instance.new("IntValue")
+	oro.Name = "Oro"
+	oro.Parent = stats
+
+	local etapa = Instance.new("IntValue")
+	etapa.Name = "Etapa"
+	etapa.Parent = stats
+
+	jugador.CharacterAdded:Connect(function(personaje)
+		alAparecer(jugador, personaje)
+	end)
+	if jugador.Character then
+		task.spawn(alAparecer, jugador, jugador.Character)
+	end
+
+	task.spawn(cargar, jugador)
+end
+
+local function alSalir(jugador: Player)
+	guardar(jugador)
+	checkpointDe[jugador] = nil
+	perfilDe[jugador] = nil
+	cargado[jugador] = nil
+	rondaDe[jugador] = nil
+end
+
+function Jugadores.iniciar()
+	Players.PlayerAdded:Connect(alEntrar)
+	for _, jugador in ipairs(Players:GetPlayers()) do
+		task.spawn(alEntrar, jugador)
+	end
+	Players.PlayerRemoving:Connect(alSalir)
+
+	-- Si el servidor se apaga, guarda a todos antes de cerrar
+	game:BindToClose(function()
+		local pendientes = 0
+		for _, jugador in ipairs(Players:GetPlayers()) do
+			pendientes += 1
+			task.spawn(function()
+				guardar(jugador)
+				pendientes -= 1
+			end)
+		end
+		local limite = os.clock() + 25
+		while pendientes > 0 and os.clock() < limite do
+			task.wait(0.1)
+		end
+	end)
+
+	-- Autoguardado por si el servidor se cae
+	task.spawn(function()
+		while true do
+			task.wait(AUTOGUARDADO)
+			for _, jugador in ipairs(Players:GetPlayers()) do
+				task.spawn(guardar, jugador)
+			end
+		end
+	end)
+end
+
+----------------------------------------------------------------------
+-- Oro y checkpoints
+----------------------------------------------------------------------
+
+function Jugadores.darOro(jugador: Player, cantidad: number)
+	local stats = jugador:FindFirstChild("leaderstats")
+	if stats then
+		stats.Oro.Value += cantidad
+	end
+	local r = rondaDe[jugador]
+	if r then
+		r.oro += cantidad
+	end
+end
+
+-- Guarda el checkpoint; devuelve true si era nuevo para ese jugador
+function Jugadores.ponerCheckpoint(jugador: Player, cframe: CFrame, numero: number): boolean
+	local stats = jugador:FindFirstChild("leaderstats")
+	if not stats or stats.Etapa.Value >= numero then
+		return false
+	end
+	stats.Etapa.Value = numero
+	checkpointDe[jugador] = cframe
+	return true
+end
+
+----------------------------------------------------------------------
+-- Rondas
+----------------------------------------------------------------------
+
+-- El jugador llegó al tesoro: cierra su ronda y devuelve el resumen
+function Jugadores.llegoAlTesoro(jugador: Player)
+	local r = rondaDe[jugador]
+	local perfil = perfilDe[jugador]
+	if not r or not perfil or r.llego then
+		return nil
+	end
+	r.llego = true
+	local tiempo = os.clock() - r.inicio
+	perfil.rondas += 1
+	local record = perfil.mejorTiempo == nil or tiempo < perfil.mejorTiempo
+	if record then
+		perfil.mejorTiempo = tiempo
+	end
+	task.spawn(guardar, jugador)
+	return {
+		tiempo = tiempo,
+		muertes = r.muertes,
+		oro = r.oro,
+		record = record,
+		mejorTiempo = perfil.mejorTiempo,
+		rondas = perfil.rondas,
+	}
+end
+
+-- Resumen de quien NO llegó (nil si sí llegó)
+function Jugadores.resumenSinLlegar(jugador: Player)
+	local r = rondaDe[jugador]
+	if not r or r.llego then
+		return nil
+	end
+	return { muertes = r.muertes, oro = r.oro }
+end
+
+-- Ronda nueva: borra checkpoints y estadísticas y manda a todos a la entrada
+function Jugadores.reiniciarRonda()
+	table.clear(checkpointDe)
+	for _, jugador in ipairs(Players:GetPlayers()) do
+		rondaDe[jugador] = nuevaRonda()
+		local stats = jugador:FindFirstChild("leaderstats")
+		if stats then
+			stats.Etapa.Value = 0
+		end
+		task.spawn(function()
+			jugador:LoadCharacter()
+		end)
+	end
+end
+
+return Jugadores
