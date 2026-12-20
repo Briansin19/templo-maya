@@ -13,6 +13,7 @@
 local Players = game:GetService("Players")
 local TweenService = game:GetService("TweenService")
 local Lighting = game:GetService("Lighting")
+local Debris = game:GetService("Debris")
 
 local CONFIG = {
 	LARGO = 160, -- largo del pasillo (studs)
@@ -24,6 +25,10 @@ local CONFIG = {
 	LANZAS_ARRIBA = 1.2, -- segundos que las lanzas se quedan arriba
 	LANZAS_ABAJO = 1.8, -- segundos que se quedan escondidas
 	DESFASE_FILAS = 1.0, -- retraso entre una fila y la siguiente
+
+	X_ACERTIJO = 116, -- donde están las losas con números mayas
+	X_PUERTA = 128, -- puerta de piedra que bloquea el tesoro
+	DANO_PIEDRAS = 20, -- daño de cada piedra que cae si fallas
 
 	X_TESORO = 145,
 	ORO_DEL_TESORO = 100,
@@ -349,6 +354,188 @@ end
 
 for i, x in ipairs(CONFIG.FILAS_LANZAS) do
 	crearFilaDeLanzas(x, (i - 1) * CONFIG.DESFASE_FILAS)
+end
+
+----------------------------------------------------------------------
+-- Acertijo: números mayas (un punto vale 1, una barra vale 5)
+-- Hay que pisar las losas del menor al mayor para abrir la puerta.
+----------------------------------------------------------------------
+
+local COLOR_ERROR = Color3.fromRGB(170, 40, 30)
+local COLOR_TRAZO = Color3.fromRGB(35, 22, 10)
+local ORDEN = { 1, 3, 5, 7 } -- orden correcto
+local LOSAS = { 5, 1, 7, 3 } -- cómo quedan acomodadas en el piso
+
+-- Dibuja un número maya con puntos y barras (puntos arriba, barras abajo)
+local function dibujarNumeroMaya(gui: SurfaceGui, valor: number)
+	local barras = valor // 5
+	local puntos = valor % 5
+	local ALTO, HUECO, SEPARACION = 0.16, 0.08, 0.06
+	local filas = barras + (if puntos > 0 then 1 else 0)
+	local y = (1 - (filas * ALTO + (filas - 1) * HUECO)) / 2
+
+	local function trazo(posicion: UDim2, tamano: UDim2, redondo: boolean)
+		local f = Instance.new("Frame")
+		f.BackgroundColor3 = COLOR_TRAZO
+		f.BorderSizePixel = 0
+		f.Position = posicion
+		f.Size = tamano
+		f.Parent = gui
+		if redondo then
+			local esquina = Instance.new("UICorner")
+			esquina.CornerRadius = UDim.new(0.5, 0)
+			esquina.Parent = f
+		end
+	end
+
+	if puntos > 0 then
+		local ancho = puntos * ALTO + (puntos - 1) * SEPARACION
+		local x = (1 - ancho) / 2
+		for i = 0, puntos - 1 do
+			trazo(UDim2.fromScale(x + i * (ALTO + SEPARACION), y), UDim2.fromScale(ALTO, ALTO), true)
+		end
+		y += ALTO + HUECO
+	end
+	for _ = 1, barras do
+		trazo(UDim2.fromScale(0.15, y), UDim2.fromScale(0.7, ALTO * 0.8), false)
+		y += ALTO + HUECO
+	end
+end
+
+-- Mural con la pista, en el muro izquierdo
+local mural = crearPieza(
+	"Mural",
+	Vector3.new(10, 5, 0.2),
+	CFrame.new(CONFIG.X_ACERTIJO, 7, -W / 2 + 0.1),
+	COLOR_PIEDRA,
+	Enum.Material.Limestone
+)
+mural.CanCollide = false
+local guiMural = Instance.new("SurfaceGui")
+guiMural.Face = Enum.NormalId.Back -- la cara que mira hacia el pasillo
+guiMural.LightInfluence = 0.3
+guiMural.Parent = mural
+local textoMural = Instance.new("TextLabel")
+textoMural.Size = UDim2.fromScale(0.9, 0.8)
+textoMural.Position = UDim2.fromScale(0.05, 0.1)
+textoMural.BackgroundTransparency = 1
+textoMural.Font = Enum.Font.Fantasy
+textoMural.TextScaled = true
+textoMural.TextColor3 = Color3.fromRGB(70, 40, 15)
+textoMural.Text = "Los antiguos contaban con puntos y barras.\nUn punto vale 1. Una barra vale 5.\nPisa las losas del menor al mayor."
+textoMural.Parent = guiMural
+
+-- Puerta de piedra que bloquea el tesoro
+local puerta = crearPieza(
+	"PuertaDePiedra",
+	Vector3.new(2, H, W),
+	CFrame.new(CONFIG.X_PUERTA, H / 2 + 1, 0),
+	COLOR_PIEDRA_OSCURA,
+	Enum.Material.Sandstone
+)
+
+local losasPartes: { BasePart } = {}
+local progreso = 0
+local bloqueado = false
+local resuelto = false
+local losaIgnorada: BasePart? = nil -- la que causó el error, para no fallar en bucle
+
+local function abrirPuerta()
+	resuelto = true
+	local bajar = TweenService:Create(
+		puerta,
+		TweenInfo.new(3, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut),
+		{ CFrame = puerta.CFrame - Vector3.new(0, H, 0) }
+	)
+	bajar:Play()
+	bajar.Completed:Wait()
+	puerta.CanCollide = false
+	print("Puerta abierta ✔")
+end
+
+local function caenPiedras()
+	for _ = 1, 6 do
+		local roca = Instance.new("Part")
+		roca.Name = "Piedra"
+		roca.Shape = Enum.PartType.Ball
+		roca.Size = Vector3.one * (math.random(8, 14) / 10)
+		roca.Color = COLOR_PIEDRA_OSCURA
+		roca.Material = Enum.Material.Slate
+		roca.Position = Vector3.new(CONFIG.X_ACERTIJO + math.random(-3, 3), H - 1, math.random(-6, 6))
+		roca.Parent = templo
+
+		local golpeados: { [Humanoid]: boolean } = {}
+		roca.Touched:Connect(function(parte)
+			local humanoide = humanoideDe(parte)
+			if humanoide and not golpeados[humanoide] then
+				golpeados[humanoide] = true
+				humanoide:TakeDamage(CONFIG.DANO_PIEDRAS)
+			end
+		end)
+		Debris:AddItem(roca, 4)
+		task.wait(0.1)
+	end
+end
+
+local function fallar()
+	bloqueado = true
+	progreso = 0
+	for _, losa in ipairs(losasPartes) do
+		losa.Color = COLOR_ERROR
+		losa.Material = Enum.Material.Neon
+	end
+	task.spawn(caenPiedras)
+	task.wait(1.2)
+	for _, losa in ipairs(losasPartes) do
+		losa.Color = COLOR_PIEDRA
+		losa.Material = Enum.Material.Slate
+		losa:SetAttribute("Encendida", false)
+	end
+	bloqueado = false
+end
+
+local function alPisar(losa: BasePart, valor: number, parte: BasePart)
+	if resuelto or bloqueado or losa:GetAttribute("Encendida") or losa == losaIgnorada then
+		return
+	end
+	local humanoide = humanoideDe(parte)
+	if not humanoide or not Players:GetPlayerFromCharacter(humanoide.Parent) then
+		return
+	end
+	losaIgnorada = nil
+
+	if valor == ORDEN[progreso + 1] then
+		progreso += 1
+		losa:SetAttribute("Encendida", true)
+		losa.Color = COLOR_GLIFO
+		losa.Material = Enum.Material.Neon
+		if progreso == #ORDEN then
+			abrirPuerta()
+		end
+	else
+		losaIgnorada = losa
+		fallar()
+	end
+end
+
+for i, valor in ipairs(LOSAS) do
+	local z = -W / 2 + 2 + (i - 1) * 4
+	local losa = crearPieza(
+		"Losa" .. valor,
+		Vector3.new(3, 0.3, 3),
+		CFrame.new(CONFIG.X_ACERTIJO, 1.15, z),
+		COLOR_PIEDRA,
+		Enum.Material.Slate
+	)
+	local gui = Instance.new("SurfaceGui")
+	gui.Face = Enum.NormalId.Top
+	gui.Parent = losa
+	dibujarNumeroMaya(gui, valor)
+
+	losa.Touched:Connect(function(parte)
+		alPisar(losa, valor, parte)
+	end)
+	table.insert(losasPartes, losa)
 end
 
 ----------------------------------------------------------------------

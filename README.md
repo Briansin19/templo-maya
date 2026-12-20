@@ -7,6 +7,7 @@ Juego de Roblox: explorar un templo maya con trampas, acertijos y tesoros.
 - Checkpoint de jade (reapareces ahí al morir)
 - Trampa de lanzas (3 filas con ritmo desfasado)
 - Cofre con +100 de oro (una vez por jugador)
+- Acertijo de números mayas: pisar las losas del menor al mayor abre la puerta de piedra; si fallas caen piedras
 
 ## Estructura
 ```
