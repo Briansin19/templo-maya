@@ -1,0 +1,9 @@
+# Archivos de lugar de Roblox (binarios / pesados)
+*.rbxl
+*.rbxlx
+*.rbxl.lock
+*.rbxlx.lock
+
+# Sistema
+.DS_Store
+Thumbs.db

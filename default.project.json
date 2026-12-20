@@ -1,0 +1,12 @@
+{
+  "name": "templo-maya",
+  "tree": {
+    "$className": "DataModel",
+    "ServerScriptService": {
+      "$className": "ServerScriptService",
+      "Templo": {
+        "$path": "src/server/Templo.server.luau"
+      }
+    }
+  }
+}
