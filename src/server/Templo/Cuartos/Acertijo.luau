@@ -111,7 +111,7 @@ function Acertijo.construir(ctx, carpeta: Folder, x0: number)
 		local bajar = TweenService:Create(
 			puerta,
 			TweenInfo.new(3, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut),
-			{ CFrame = puerta.CFrame - Vector3.new(0, H, 0) }
+			{ CFrame = puerta.CFrame - Vector3.new(0, H + 0.1, 0) } -- + 0.1: que no quede al ras del piso
 		)
 		Sonidos.en(puerta, "puertaPiedra")
 		bajar:Play()

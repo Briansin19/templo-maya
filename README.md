@@ -11,7 +11,7 @@ Retos (se eligen al azar, sin repetir el mismo dos veces seguidas):
 - **Acertijo**: 4 losas con números mayas (puntos = 1, barras = 5); pisarlas de menor a mayor abre la puerta. Si fallas caen piedras.
 - **Cenote**: pozo de agua con 9 columnas de pilares de piedra; en cada columna uno aguanta y el otro se hunde. Mueres si el centro del personaje se hunde en el agua (los accesorios largos no cuentan).
 
-Todos los cuartos tienen vigas en el techo, zócalo y cornisa, glifos tallados bajo las antorchas, escombros y polvo flotando. La neblina (Atmosphere) y un desenfoque leve dan profundidad al pasillo.
+Todos los cuartos tienen piso de losas (algunas partidas o con musgo), columnas en la unión entre cuartos, friso con grecas, vigas en el techo, zócalo y cornisa, glifos tallados bajo las antorchas, escombros y polvo flotando. La neblina (Atmosphere) y un desenfoque leve dan profundidad al pasillo.
 
 **Descanso**: checkpoint + vasija con 25 de oro. **TesoroFinal**: cofre con 100 de oro; al abrirlo, en 15 s empieza otra ronda.
 

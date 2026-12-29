@@ -204,6 +204,108 @@ function Util.polvo(padre: Instance, centro: Vector3, tamano: Vector3)
 	polvo.Parent = zona
 end
 
+----------------------------------------------------------------------
+-- Arquitectura: losas, columnas y friso
+----------------------------------------------------------------------
+
+local LOSA = 4 -- tamaño de cada losa del piso
+local JUNTA = 0.12 -- separación entre losas (se ve la base oscura)
+
+-- Piso de losas: una base oscura (tope en 0.97) y encima losas delgadas cuyo
+-- tope queda en 1, igual que el piso liso de antes. Así las lanzas siguen
+-- escondidas y todo lo que se pone "sobre el piso" no cambia. Las juntas son
+-- poco hondas para que los pies no se hundan al pisarlas.
+local function pisoDeLosas(padre: Instance, x0: number, largo: number, rng: Random)
+	local W = Util.ANCHO
+	local C = Util.COLOR
+	Util.pieza(padre, "Piso", Vector3.new(largo, 0.97, W), CFrame.new(x0 + largo / 2, 0.485, 0), C.PIEDRA_OSCURA:Lerp(Color3.new(0, 0, 0), 0.4), Enum.Material.Limestone)
+
+	local nx = math.max(1, math.round(largo / LOSA))
+	local nz = math.max(1, math.round(W / LOSA))
+	local lx, lz = largo / nx, W / nz
+	for i = 0, nx - 1 do
+		for j = 0, nz - 1 do
+			local cx = x0 + (i + 0.5) * lx
+			local cz = -W / 2 + (j + 0.5) * lz
+			local color = C.PIEDRA_OSCURA:Lerp(C.PIEDRA, rng:NextNumber(0, 0.6)):Lerp(Color3.new(0, 0, 0), rng:NextNumber(0, 0.18))
+			if rng:NextNumber() < 0.1 then
+				color = color:Lerp(Color3.fromRGB(85, 95, 55), 0.35) -- con algo de musgo
+			end
+			local tam = Vector3.new(lx - JUNTA, 0.1, lz - JUNTA)
+			if rng:NextNumber() < 0.15 then
+				-- Losa partida en dos: una mitad un poco hundida y chueca
+				local enX = rng:NextNumber() < 0.5
+				local corte = rng:NextNumber(0.35, 0.65)
+				local hueco = 0.2
+				for mitad = 0, 1 do
+					local frac = if mitad == 0 then corte else 1 - corte
+					local despl = if mitad == 0 then (corte - 1) / 2 else corte / 2
+					local s, offset
+					if enX then
+						s = Vector3.new(tam.X * frac - hueco / 2, 0.1, tam.Z)
+						offset = Vector3.new(despl * tam.X, 0, 0)
+					else
+						s = Vector3.new(tam.X, 0.1, tam.Z * frac - hueco / 2)
+						offset = Vector3.new(0, 0, despl * tam.Z)
+					end
+					-- La mitad rota: más oscura y un poco hundida. Sin inclinarla: la base
+					-- (tope 0.97) la atravesaría y se vería una cuña de otro color.
+					local rota = mitad == 1
+					local hundir = if rota then 0.02 else 0
+					local tono = if rota then color:Lerp(Color3.new(0, 0, 0), 0.22) else color
+					Util.pieza(padre, "Losa", s, CFrame.new(Vector3.new(cx, 0.95 - hundir, cz) + offset), tono, Enum.Material.Limestone)
+				end
+			else
+				Util.pieza(padre, "Losa", tam, CFrame.new(cx, 0.95, cz), color, Enum.Material.Limestone)
+			end
+		end
+	end
+end
+
+-- Columna pegada a ambos muros en x (marca la unión entre cuartos).
+-- Sin piso (cenote) baja hasta el fondo y no lleva base, para no dar escalón.
+local function columnas(padre: Instance, x: number, sinPiso: boolean)
+	local W, H = Util.ANCHO, Util.ALTO
+	local C = Util.COLOR
+	local abajo = if sinPiso then -14 else 1 -- -14 = fondo del pozo del cenote
+	local arriba = H + 1
+	for _, lado in ipairs({ -1, 1 }) do
+		local z = lado * (W / 2 - 0.4)
+		Util.pieza(padre, "Columna", Vector3.new(1.6, arriba - abajo, 0.8), CFrame.new(x, (arriba + abajo) / 2, z), C.PIEDRA:Lerp(C.PIEDRA_OSCURA, 0.15), Enum.Material.Sandstone)
+		if not sinPiso then
+			Util.pieza(padre, "BaseColumna", Vector3.new(2.2, 1.2, 1.2), CFrame.new(x, 1.6, lado * (W / 2 - 0.6)), C.PIEDRA_OSCURA, Enum.Material.Sandstone)
+		end
+		local capitel = Util.pieza(padre, "Capitel", Vector3.new(2.3, 0.8, 1.2), CFrame.new(x, 16.6, lado * (W / 2 - 0.6)), C.PIEDRA_OSCURA, Enum.Material.Sandstone)
+		soloAdorno(capitel)
+	end
+end
+
+-- Friso bajo la cornisa: banda oscura con grecas escalonadas en zigzag
+local function friso(padre: Instance, x0: number, largo: number)
+	local W = Util.ANCHO
+	local C = Util.COLOR
+	local Y = 13.9
+	local PASO = 2
+	local fondo = C.PIEDRA:Lerp(C.PIEDRA_OSCURA, 0.55)
+	local relieve = C.PIEDRA:Lerp(Color3.new(1, 1, 1), 0.05)
+	for _, lado in ipairs({ -1, 1 }) do
+		local banda = Util.pieza(padre, "Friso", Vector3.new(largo, 1.6, 0.25), CFrame.new(x0 + largo / 2, Y, lado * (W / 2 - 0.125)), fondo, Enum.Material.Sandstone)
+		soloAdorno(banda)
+		local n = math.floor(largo / PASO)
+		local inicio = x0 + (largo - n * PASO) / 2
+		for i = 0, n - 1 do
+			local x = inicio + (i + 0.5) * PASO
+			-- Escalón: un bloque arriba o abajo, alternando, y uno vertical que los une
+			local dy = if i % 2 == 0 then 0.4 else -0.4
+			local z = lado * (W / 2 - 0.3)
+			local h = Util.pieza(padre, "Greca", Vector3.new(PASO - 0.3, 0.35, 0.12), CFrame.new(x, Y + dy, z), relieve, Enum.Material.Sandstone)
+			local v = Util.pieza(padre, "Greca", Vector3.new(0.35, 1.15, 0.12), CFrame.new(x + PASO / 2, Y, z), relieve, Enum.Material.Sandstone)
+			soloAdorno(h)
+			soloAdorno(v)
+		end
+	end
+end
+
 --[[
 	Construye la "caja" de un cuarto: piso, muros, techo, antorchas y detalles.
 	opciones:
@@ -218,8 +320,9 @@ function Util.sala(padre: Instance, x0: number, largo: number, opciones: { [stri
 	local C = Util.COLOR
 	local cx = x0 + largo / 2
 
+	local rng = Random.new()
 	if not op.sinPiso then
-		Util.pieza(padre, "Piso", Vector3.new(largo, 1, W), CFrame.new(cx, 0.5, 0), C.PIEDRA_OSCURA, Enum.Material.Limestone)
+		pisoDeLosas(padre, x0, largo, rng)
 	end
 	Util.pieza(padre, "MuroIzq", Vector3.new(largo, H, 2), CFrame.new(cx, H / 2 + 1, -W / 2 - 1), C.PIEDRA, Enum.Material.Sandstone)
 	Util.pieza(padre, "MuroDer", Vector3.new(largo, H, 2), CFrame.new(cx, H / 2 + 1, W / 2 + 1), C.PIEDRA, Enum.Material.Sandstone)
@@ -231,7 +334,6 @@ function Util.sala(padre: Instance, x0: number, largo: number, opciones: { [stri
 		Util.pieza(padre, "MuroFinal", Vector3.new(2, H, W + 4), CFrame.new(x0 + largo + 1, H / 2 + 1, 0), C.PIEDRA, Enum.Material.Sandstone)
 	end
 
-	local rng = Random.new()
 	local PIEDRA_CLARA = C.PIEDRA:Lerp(Color3.new(1, 1, 1), 0.08)
 	local PIEDRA_PANEL = C.PIEDRA:Lerp(C.PIEDRA_OSCURA, 0.3) -- un poco más oscuro que el muro: se ve hundido
 
@@ -249,6 +351,13 @@ function Util.sala(padre: Instance, x0: number, largo: number, opciones: { [stri
 			dibujarGlifo(gui, rng)
 		end
 	end
+
+	-- Columnas en la unión con el cuarto anterior (y al final del último)
+	columnas(padre, x0, op.sinPiso == true)
+	if op.muroFinal then
+		columnas(padre, x0 + largo, false)
+	end
+	friso(padre, x0, largo)
 
 	-- Vigas de piedra cruzando el techo: marcan la distancia y dan profundidad
 	for x = x0 + 5, x0 + largo - 1, 10 do
