@@ -15,6 +15,7 @@ local Util = require(script.Util)
 local Jugadores = require(script.Jugadores)
 local Generador = require(script.Generador)
 local Sonidos = require(script.Sonidos)
+local Tienda = require(script.Tienda)
 
 local SEGUNDOS_ANTES_DE_REINICIAR = 15
 
@@ -64,6 +65,7 @@ if baseplate and baseplate:IsA("BasePart") then
 end
 
 Jugadores.iniciar()
+Tienda.iniciar()
 Sonidos.ambiente()
 
 local ronda = 0

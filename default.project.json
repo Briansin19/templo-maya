@@ -7,6 +7,15 @@
       "Templo": {
         "$path": "src/server/Templo"
       }
+    },
+    "StarterPlayer": {
+      "$className": "StarterPlayer",
+      "StarterPlayerScripts": {
+        "$className": "StarterPlayerScripts",
+        "TiendaCliente": {
+          "$path": "src/client/TiendaCliente.client.luau"
+        }
+      }
     }
   }
 }

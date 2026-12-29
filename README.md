@@ -15,7 +15,8 @@ Todos los cuartos tienen vigas en el techo, zócalo y cornisa, glifos tallados b
 
 **Descanso**: checkpoint + vasija con 25 de oro. **TesoroFinal**: cofre con 100 de oro; al abrirlo, en 15 s empieza otra ronda.
 
-**Progreso guardado** (DataStore `TemploMaya_v1`): oro, tesoros encontrados y mejor tiempo. Al abrir el tesoro sale un resumen (tiempo, muertes, oro, récord); a quien no llegó le sale al derrumbarse el templo.
+**Progreso guardado** (DataStore `TemploMaya_v1`): oro, tesoros encontrados, mejor tiempo y cosméticos. Al abrir el tesoro sale un resumen (tiempo, muertes, oro, récord); a quien no llegó le sale al derrumbarse el templo.
+**Tienda**: puesto del comerciante en la Entrada. Cosméticos que se compran con oro y se guardan: antorcha en la mano (150), estela dorada (300), sombrero de explorador (500).
 Para probar el guardado en Studio: publica el lugar y activa *Game Settings → Security → Enable Studio Access to API Services*.
 
 ## Estructura
@@ -26,10 +27,14 @@ src/server/Templo/
   Jugadores.luau        -> ModuleScript: oro, etapa, checkpoints
   Generador.luau        -> ModuleScript: arma la secuencia de cuartos
   Sonidos.luau          -> ModuleScript: IDs de audio y funciones para reproducirlos
+  Tienda.luau           -> ModuleScript: catálogo, compras (validadas en el servidor) y cosméticos
   Cuartos/              -> Folder con un ModuleScript por cuarto
+src/client/
+  TiendaCliente.client.luau -> LocalScript en StarterPlayer > StarterPlayerScripts: menú de la tienda
 ```
 Para agregar un reto: crea `Cuartos/MiReto.luau` (con `largo` y `construir(ctx, carpeta, x0)`) y agrégalo a `RETOS` en `Generador.luau`.
 
-## Sincronizar con archivos (para Git)
-- Opción simple: **Script Sync** de Studio (clic derecho al script > Script Sync).
-- Opción avanzada: Rojo (`default.project.json` ya está listo) — `rojo serve` y conectar el plugin.
+## Sincronizar con Studio (Rojo)
+1. Una vez: instalar Rokit, luego en esta carpeta `rokit init`, `rokit add rojo-rbx/rojo` y `rojo plugin install`.
+2. Cada sesión: `rojo serve` en esta carpeta y en Studio **Plugins → Rojo → Connect**.
+3. Edita los archivos de `src/`; los cambios aparecen solos en Studio. No edites los scripts dentro de Studio.
