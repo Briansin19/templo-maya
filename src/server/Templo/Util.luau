@@ -306,6 +306,41 @@ local function friso(padre: Instance, x0: number, largo: number)
 	end
 end
 
+-- Pozo sin fondo visible bajo un tramo del pasillo (de x a x + largo).
+-- Las paredes de los extremos quedan 0.05 bajo el piso (si su tope coincide con
+-- el de las losas vecinas, parpadean); las de los lados llegan justo al muro
+-- (sin rendija de la que colgarse). Oscuridad que sube del fondo, y quien cae
+-- por debajo de y = -6 muere.
+function Util.pozo(padre: Instance, x: number, largo: number)
+	local W = Util.ANCHO
+	local FONDO = -14
+	local alto = 1 - FONDO - 0.05
+	local cx = x + largo / 2
+	Util.pieza(padre, "FondoPozo", Vector3.new(largo, 1, W), CFrame.new(cx, FONDO - 0.5, 0), Color3.fromRGB(20, 15, 12), Enum.Material.Slate)
+	local altoLado = 1 - FONDO
+	for _, lado in ipairs({ -1, 1 }) do
+		Util.pieza(padre, "ParedPozo", Vector3.new(largo, altoLado, 2), CFrame.new(cx, FONDO + altoLado / 2, lado * (W / 2 + 1)), Util.COLOR.PIEDRA_OSCURA, Enum.Material.Rock)
+	end
+	for _, xp in ipairs({ x - 1, x + largo + 1 }) do
+		Util.pieza(padre, "ParedPozo", Vector3.new(2, alto, W + 4), CFrame.new(xp, FONDO + alto / 2, 0), Util.COLOR.PIEDRA_OSCURA, Enum.Material.Rock)
+	end
+	local oscuridad = Util.pieza(padre, "Oscuridad", Vector3.new(largo, 6, W), CFrame.new(cx, FONDO + 3, 0), Color3.new(0, 0, 0), Enum.Material.SmoothPlastic)
+	oscuridad.Transparency = 0.15
+	oscuridad.CastShadow = false
+	soloAdorno(oscuridad)
+
+	local abismo = Util.pieza(padre, "Abismo", Vector3.new(largo, 4, W), CFrame.new(cx, -8, 0), Color3.new(0, 0, 0), Enum.Material.SmoothPlastic)
+	abismo.Transparency = 1
+	abismo.CanCollide = false
+	abismo.CanQuery = false
+	abismo.Touched:Connect(function(parte)
+		local humanoide = Util.humanoideDe(parte)
+		if humanoide and humanoide.Health > 0 then
+			humanoide.Health = 0
+		end
+	end)
+end
+
 --[[
 	Construye la "caja" de un cuarto: piso, muros, techo, antorchas y detalles.
 	opciones:
@@ -313,6 +348,7 @@ end
 	  muroInicio = true    (pared al principio, solo el primer cuarto)
 	  muroFinal = true     (pared al final, solo el último cuarto)
 	  sinEscombros = true  (no tirar piedritas en el piso, p. ej. donde hay losas)
+  sinAntorchas = true  (cuarto oscuro: sin antorchas en los muros)
 ]]
 function Util.sala(padre: Instance, x0: number, largo: number, opciones: { [string]: boolean }?)
 	local op = opciones or {}
@@ -339,7 +375,9 @@ function Util.sala(padre: Instance, x0: number, largo: number, opciones: { [stri
 
 	for x = x0 + 10, x0 + largo - 5, 20 do
 		for _, lado in ipairs({ -1, 1 }) do
-			Util.antorcha(padre, x, lado)
+			if not op.sinAntorchas then
+				Util.antorcha(padre, x, lado)
+			end
 
 			-- Panel con un glifo tallado debajo de cada antorcha (así queda iluminado)
 			local panel = Util.pieza(padre, "Glifo", Vector3.new(3, 3, 0.2), CFrame.new(x, 4.8, lado * (W / 2 - 0.1)), PIEDRA_PANEL, Enum.Material.Limestone)

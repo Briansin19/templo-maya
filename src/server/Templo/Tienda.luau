@@ -23,6 +23,9 @@ Tienda.CATALOGO = {
 	{ id = "antorcha", nombre = "Antorcha en la mano", descripcion = "Alumbra tu camino por el templo", precio = 150 },
 	{ id = "estela", nombre = "Estela dorada", descripcion = "Dejas un rastro de oro al correr", precio = 300 },
 	{ id = "sombrero", nombre = "Sombrero de explorador", descripcion = "Para arqueólogos de verdad", precio = 500 },
+	{ id = "aura", nombre = "Aura de luciérnagas", descripcion = "Lucecitas que te acompañan", precio = 250 },
+	{ id = "mascara", nombre = "Máscara de jade", descripcion = "Como la de los antiguos reyes", precio = 400 },
+	{ id = "capa", nombre = "Capa de quetzal", descripcion = "Plumas verdes de ave sagrada", precio = 600 },
 }
 
 local porId = {}
@@ -163,6 +166,166 @@ local function crearAntorcha(jugador: Player)
 	herramienta.Parent = jugador:FindFirstChildOfClass("Backpack")
 end
 
+-- En R6 el cuerpo es más chico y Roblox no escala los accesorios: se achican
+-- a mano, y el sombrero se hunde menos (si no, el ala tapa los ojos)
+local ESCALA_R6 = 0.85
+local BAJAR_SOMBRERO_R6 = 0.1
+
+-- Escala un accesorio armado: piezas, attachments y soldaduras
+local function escalar(raiz: Instance, f: number)
+	local function mover(cf: CFrame): CFrame
+		return cf.Rotation + cf.Position * f
+	end
+	for _, d in ipairs(raiz:GetDescendants()) do
+		if d:IsA("BasePart") then
+			d.Size *= f
+		elseif d:IsA("Attachment") then
+			d.CFrame = mover(d.CFrame)
+		elseif d:IsA("JointInstance") then
+			d.C0 = mover(d.C0)
+			d.C1 = mover(d.C1)
+		end
+	end
+end
+
+-- Aura: luciérnagas que flotan alrededor del personaje
+local function crearAura(personaje: Model)
+	local raiz = personaje:FindFirstChild("HumanoidRootPart")
+	if not raiz then
+		return
+	end
+	-- Zona invisible alrededor del cuerpo de donde salen las luces (si salieran
+	-- de la raíz, la mayoría quedarían escondidas dentro del personaje)
+	local zona = Instance.new("Part")
+	zona.Name = PREFIJO .. "aura"
+	zona.Size = Vector3.new(4.5, 5.5, 4.5)
+	zona.Transparency = 1
+	sinFisica(zona)
+	zona.CFrame = raiz.CFrame
+	zona.Parent = personaje
+	soldar(raiz :: BasePart, zona, CFrame.identity)
+
+	local luces = Instance.new("ParticleEmitter")
+	luces.Shape = Enum.ParticleEmitterShape.Box
+	luces.ShapeStyle = Enum.ParticleEmitterShapeStyle.Volume
+	luces.Rate = 9
+	luces.Lifetime = NumberRange.new(2, 3.5)
+	luces.Speed = NumberRange.new(0.3, 0.8)
+	luces.SpreadAngle = Vector2.new(180, 180)
+	luces.Acceleration = Vector3.new(0, 0.3, 0)
+	luces.RotSpeed = NumberRange.new(-30, 30)
+	luces.Size = NumberSequence.new({
+		NumberSequenceKeypoint.new(0, 0),
+		NumberSequenceKeypoint.new(0.2, 0.25),
+		NumberSequenceKeypoint.new(0.8, 0.25),
+		NumberSequenceKeypoint.new(1, 0),
+	})
+	luces.Transparency = NumberSequence.new(0.1)
+	luces.Color = ColorSequence.new(Color3.fromRGB(220, 255, 120), Color3.fromRGB(255, 220, 90))
+	luces.LightEmission = 1
+	luces.LightInfluence = 0
+	luces.Parent = zona
+end
+
+-- Accesorio genérico: usa el modelo de ServerStorage/Modelos si está bien armado
+-- (PrimaryPart con el Attachment `ancla`), o si no la versión simple.
+-- `ajuste` mueve el Attachment para afinar dónde queda.
+local function crearAccesorio(personaje: Model, id: string, nombreModelo: string, ancla: string, tipo: Enum.AccessoryType, simple: () -> BasePart, ajuste: CFrame)
+	local humanoide = personaje:FindFirstChildOfClass("Humanoid")
+	if not humanoide then
+		return
+	end
+	local accesorio = Instance.new("Accessory")
+	accesorio.Name = PREFIJO .. id
+	accesorio.AccessoryType = tipo
+
+	local handle: BasePart
+	local modelo = clonarModelo(nombreModelo)
+	if modelo and modelo.PrimaryPart:FindFirstChild(ancla) then
+		handle = modelo.PrimaryPart
+		moverPiezas(modelo, accesorio)
+	else
+		if modelo then
+			warn("[Tienda] Modelos/" .. nombreModelo .. " no tiene el Attachment " .. ancla .. "; uso la versión simple")
+			modelo:Destroy()
+		end
+		handle = simple()
+	end
+	handle.Name = "Handle"
+	handle.Parent = accesorio
+
+	if humanoide.RigType == Enum.HumanoidRigType.R6 then
+		escalar(accesorio, ESCALA_R6)
+	end
+	local anclaje = handle:FindFirstChild(ancla) :: Attachment
+	anclaje.CFrame = anclaje.CFrame * ajuste
+	humanoide:AddAccessory(accesorio)
+end
+
+local JADE = Color3.fromRGB(40, 140, 95)
+
+-- Máscara simple: placa de jade con ojos y boca oscuros
+local function mascaraSimple(): BasePart
+	local placa = Instance.new("Part")
+	placa.Size = Vector3.new(1, 1.1, 0.2)
+	placa.Color = JADE
+	placa.Material = Enum.Material.Marble
+	sinFisica(placa)
+	local function hueco(nombre: string, tam: Vector3, pos: Vector3)
+		local p = Instance.new("Part")
+		p.Name = nombre
+		p.Size = tam
+		p.Color = Color3.fromRGB(20, 20, 25)
+		p.Material = Enum.Material.Glass
+		sinFisica(p)
+		p.Parent = placa
+		soldar(placa, p, CFrame.new(pos))
+	end
+	hueco("OjoIzq", Vector3.new(0.25, 0.1, 0.05), Vector3.new(-0.22, 0.15, -0.1))
+	hueco("OjoDer", Vector3.new(0.25, 0.1, 0.05), Vector3.new(0.22, 0.15, -0.1))
+	hueco("Boca", Vector3.new(0.35, 0.08, 0.05), Vector3.new(0, -0.28, -0.1))
+	local ancla = Instance.new("Attachment")
+	ancla.Name = "FaceFrontAttachment"
+	ancla.Position = Vector3.new(0, 0.1, 0.1) -- cara de atrás, a la altura de los ojos
+	ancla.Parent = placa
+	return placa
+end
+
+-- Capa simple: una placa verde con borde rojo abajo
+local function capaSimple(): BasePart
+	local capa = Instance.new("Part")
+	capa.Size = Vector3.new(2, 3, 0.15)
+	capa.Color = Color3.fromRGB(30, 130, 90)
+	capa.Material = Enum.Material.Fabric
+	sinFisica(capa)
+	local borde = Instance.new("Part")
+	borde.Name = "Borde"
+	borde.Size = Vector3.new(2.02, 0.3, 0.17)
+	borde.Color = Color3.fromRGB(170, 40, 35)
+	borde.Material = Enum.Material.Fabric
+	sinFisica(borde)
+	borde.Parent = capa
+	soldar(capa, borde, CFrame.new(0, -1.35, 0))
+	local ancla = Instance.new("Attachment")
+	ancla.Name = "BodyBackAttachment"
+	ancla.Position = Vector3.new(0, 1.1, -0.075) -- arriba, en la cara que toca la espalda
+	ancla.Parent = capa
+	return capa
+end
+
+-- Ajustes finos (si quedan chuecos en el personaje, se cambian aquí)
+local AJUSTE_MASCARA = CFrame.new(0, 0, 0)
+-- La capa sube un poco (hasta los hombros) y se separa de la espalda hacia abajo
+local AJUSTE_CAPA = CFrame.new(0, -0.9, 0) * CFrame.Angles(math.rad(-8), 0, 0)
+
+local function crearMascara(personaje: Model)
+	crearAccesorio(personaje, "mascara", "Mascara", "FaceFrontAttachment", Enum.AccessoryType.Face, mascaraSimple, AJUSTE_MASCARA)
+end
+
+local function crearCapa(personaje: Model)
+	crearAccesorio(personaje, "capa", "Capa", "BodyBackAttachment", Enum.AccessoryType.Back, capaSimple, AJUSTE_CAPA)
+end
+
 local function crearEstela(personaje: Model)
 	local raiz = personaje:FindFirstChild("HumanoidRootPart")
 	if not raiz then
@@ -253,15 +416,23 @@ local function crearSombrero(personaje: Model)
 	handle.Name = "Handle"
 	handle.Parent = accesorio
 
+	local esR6 = humanoide.RigType == Enum.HumanoidRigType.R6
+	if esR6 then
+		escalar(accesorio, ESCALA_R6)
+	end
+
 	-- Subir el attachment (en el +Y del attachment = arriba) baja el sombrero
 	local anclaje = handle:FindFirstChild("HatAttachment") :: Attachment
-	anclaje.CFrame = anclaje.CFrame * CFrame.new(0, BAJAR_SOMBRERO, 0)
+	anclaje.CFrame = anclaje.CFrame * CFrame.new(0, if esR6 then BAJAR_SOMBRERO_R6 else BAJAR_SOMBRERO, 0)
 
 	humanoide:AddAccessory(accesorio)
 end
 
 -- Mientras el sombrero está puesto, los otros sombreros del avatar se esconden
--- para que no se encimen. Se guarda la transparencia original para regresarla.
+-- para que no se encimen. También el pelo que sobresale por arriba (chongos,
+-- peinados altos), que atravesaría la copa; el pelo que cae hacia abajo se queda.
+-- Se guarda la transparencia original para regresarla.
+local PELO_ALTO = 0.5 -- studs sobre el tope de la cabeza
 local ATRIB_TRANSP = "TranspAntesDelSombrero"
 local vigilaSombreros: { [Player]: RBXScriptConnection } = {}
 
@@ -271,6 +442,19 @@ local function esSombreroAjeno(a: Instance): boolean
 	end
 	if a.AccessoryType == Enum.AccessoryType.Hat then
 		return true
+	end
+	if a.AccessoryType == Enum.AccessoryType.Hair then
+		local cabeza = a.Parent and a.Parent:FindFirstChild("Head") :: BasePart?
+		local pelo = a:FindFirstChild("Handle") :: BasePart?
+		if cabeza and pelo then
+			local topeCabeza = cabeza.Position.Y + cabeza.Size.Y / 2
+			local mitad = pelo.Size / 2
+			-- Tope del pelo (aproximado con la caja de la pieza, aunque esté girada)
+			local cf = pelo.CFrame
+			local topePelo = cf.Position.Y + math.abs(cf.RightVector.Y) * mitad.X + math.abs(cf.UpVector.Y) * mitad.Y + math.abs(cf.LookVector.Y) * mitad.Z
+			return topePelo > topeCabeza + PELO_ALTO
+		end
+		return false
 	end
 	-- Sombreros viejos sin tipo: se reconocen por pegarse al HatAttachment
 	local h = a:FindFirstChild("Handle")
@@ -301,7 +485,8 @@ local function esconderSombreros(jugador: Player, personaje: Model?, esconder: b
 		return
 	end
 	for _, a in ipairs(personaje:GetChildren()) do
-		if esSombreroAjeno(a) then
+		-- Para volver a mostrar no se pregunta qué es: se regresa todo lo escondido
+		if not esconder or esSombreroAjeno(a) then
 			esconderSombrero(a, esconder)
 		end
 	end
@@ -368,6 +553,15 @@ local function aplicar(jugador: Player)
 	end
 	if perfil.puestos.sombrero then
 		crearSombrero(personaje)
+	end
+	if perfil.puestos.aura then
+		crearAura(personaje)
+	end
+	if perfil.puestos.mascara then
+		crearMascara(personaje)
+	end
+	if perfil.puestos.capa then
+		crearCapa(personaje)
 	end
 end
 

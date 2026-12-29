@@ -43,12 +43,13 @@ function Cenote.construir(ctx, carpeta: Folder, x0: number)
 	local xAgua = x0 + LARGO_AGUA / 2
 	local altoPozo = AGUA_TOPE - FONDO
 
-	-- El pozo: fondo y paredes que bajan hasta el fondo. Las paredes quedan
-	-- 0.05 debajo del piso: si su tope coincide con el de las losas, parpadean.
+	-- El pozo: fondo y paredes que bajan hasta el fondo. Las de los extremos
+	-- quedan 0.05 debajo del piso (si su tope coincide con el de las losas
+	-- vecinas, parpadean); las de los lados llegan justo al muro (sin rendija).
 	local altoPared = altoPozo - 0.05
 	Util.pieza(carpeta, "FondoPozo", Vector3.new(LARGO_AGUA, 1, W), CFrame.new(xAgua, FONDO - 0.5, 0), C.PIEDRA_OSCURA, Enum.Material.Rock)
 	for _, lado in ipairs({ -1, 1 }) do
-		Util.pieza(carpeta, "ParedPozo", Vector3.new(LARGO_AGUA, altoPared, 2), CFrame.new(xAgua, FONDO + altoPared / 2, lado * (W / 2 + 1)), C.PIEDRA_OSCURA, Enum.Material.Rock)
+		Util.pieza(carpeta, "ParedPozo", Vector3.new(LARGO_AGUA, altoPozo, 2), CFrame.new(xAgua, FONDO + altoPozo / 2, lado * (W / 2 + 1)), C.PIEDRA_OSCURA, Enum.Material.Rock)
 	end
 	Util.pieza(carpeta, "ParedPozo", Vector3.new(2, altoPared, W + 4), CFrame.new(x0 - 1, FONDO + altoPared / 2, 0), C.PIEDRA_OSCURA, Enum.Material.Rock)
 	Util.pieza(carpeta, "ParedPozo", Vector3.new(2, altoPared, W + 4), CFrame.new(x0 + LARGO_AGUA + 1, FONDO + altoPared / 2, 0), C.PIEDRA_OSCURA, Enum.Material.Rock)

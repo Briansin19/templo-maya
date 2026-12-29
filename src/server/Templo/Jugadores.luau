@@ -251,8 +251,22 @@ function Jugadores.alCargar(funcion: (Player) -> ())
 	table.insert(alCargarFunciones, funcion)
 end
 
+-- Junta los cambios de unos segundos en un solo guardado: si alguien da muchos
+-- clics seguidos en la tienda no se llena la cola del DataStore
+local ESPERA_GUARDAR = 3
+local guardadoPendiente: { [Player]: boolean } = {}
+
 function Jugadores.guardarPronto(jugador: Player)
-	task.spawn(guardar, jugador)
+	if guardadoPendiente[jugador] then
+		return
+	end
+	guardadoPendiente[jugador] = true
+	task.delay(ESPERA_GUARDAR, function()
+		guardadoPendiente[jugador] = nil
+		if jugador.Parent then -- si ya salió, lo guardó la salida
+			guardar(jugador)
+		end
+	end)
 end
 
 -- Guarda el checkpoint; devuelve true si era nuevo para ese jugador

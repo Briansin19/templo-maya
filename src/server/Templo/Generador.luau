@@ -6,16 +6,49 @@
 	Los retos se eligen al azar sin repetir el mismo dos veces seguidas.
 	Para agregar un reto nuevo: crea su módulo en Cuartos/ y súmalo a RETOS.
 ]]
+local RunService = game:GetService("RunService")
 local Util = require(script.Parent.Util)
+local Ambiente = require(script.Parent.Ambiente)
 local Cuartos = script.Parent.Cuartos
 
 local Generador = {}
 
-local RETOS = { "Lanzas", "Acertijo", "Cenote" }
+local RETOS = { "Lanzas", "Acertijo", "Cenote", "PiedraRodante", "PisoDerrumbe", "CuartoOscuro" }
 local RETOS_POR_RONDA = 4
 local RETOS_ENTRE_DESCANSOS = 2
 
+-- Solo en Studio: workspace con el atributo ProbarRetos = "PiedraRodante,CuartoOscuro"
+-- arma la ronda con esos retos en ese orden (para probarlos sin esperar al azar)
+local function retosDePrueba(): { string }?
+	if not RunService:IsStudio() then
+		return nil
+	end
+	local texto = workspace:GetAttribute("ProbarRetos")
+	if type(texto) ~= "string" or texto == "" then
+		return nil
+	end
+	local lista = {}
+	for nombre in string.gmatch(texto, "[^,%s]+") do
+		if Cuartos:FindFirstChild(nombre) then
+			table.insert(lista, nombre)
+		else
+			warn("[Generador] ProbarRetos: no existe el cuarto " .. nombre)
+		end
+	end
+	return if #lista > 0 then lista else nil
+end
+
 local function elegirSecuencia(rng: Random): { string }
+	local prueba = retosDePrueba()
+	if prueba then
+		local secuencia = { "Entrada" }
+		for _, nombre in ipairs(prueba) do
+			table.insert(secuencia, nombre)
+		end
+		table.insert(secuencia, "TesoroFinal")
+		return secuencia
+	end
+
 	local secuencia = { "Entrada" }
 	local anterior: string? = nil
 	for i = 1, RETOS_POR_RONDA do
@@ -62,6 +95,11 @@ function Generador.generar(ctxBase): Folder
 		carpeta.Name = string.format("%02d_%s", i, nombre)
 		carpeta.Parent = templo
 		cuarto.construir(ctx, carpeta, x)
+		-- Adornos: si algo falla aquí, el cuarto queda sin adornos pero la ronda sigue
+		local ok, err = pcall(Ambiente.decorar, carpeta, nombre, x, cuarto.largo, ctx.rng)
+		if not ok then
+			warn("[Ambiente] " .. nombre .. ": " .. tostring(err))
+		end
 		x += cuarto.largo
 	end
 

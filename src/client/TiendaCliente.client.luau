@@ -7,6 +7,7 @@
 ]]
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
 
 local jugador = Players.LocalPlayer
 local remotos = ReplicatedStorage:WaitForChild("Remotos")
@@ -87,13 +88,20 @@ oroTexto.TextXAlignment = Enum.TextXAlignment.Left
 oroTexto.TextColor3 = TEXTO
 oroTexto.Parent = ventana
 
-local lista = Instance.new("Frame")
+-- Lista con scroll: caben 3 filas a la vista y las demás se ven deslizando
+local lista = Instance.new("ScrollingFrame")
 lista.Size = UDim2.fromScale(0.9, 0.62)
 lista.Position = UDim2.fromScale(0.05, 0.25)
 lista.BackgroundTransparency = 1
+lista.BorderSizePixel = 0
+lista.CanvasSize = UDim2.new()
+lista.AutomaticCanvasSize = Enum.AutomaticSize.Y
+lista.ScrollingDirection = Enum.ScrollingDirection.Y
+lista.ScrollBarThickness = 6
+lista.ScrollBarImageColor3 = ORO
 lista.Parent = ventana
 local orden = Instance.new("UIListLayout")
-orden.Padding = UDim.new(0.03, 0)
+orden.Padding = UDim.new(0, 6)
 orden.SortOrder = Enum.SortOrder.LayoutOrder
 orden.Parent = lista
 
@@ -116,6 +124,22 @@ gui.Parent = jugador:WaitForChild("PlayerGui")
 local ocupado = false
 local dibujar: (any) -> ()
 
+-- Caben unas 3 filas a la vista; el resto se ve con scroll
+local function altoFila(): number
+	return math.max(56, math.floor(lista.AbsoluteSize.Y * 0.3))
+end
+
+local function ajustarFilas()
+	for _, fila in ipairs(lista:GetChildren()) do
+		if fila:IsA("Frame") then
+			fila.Size = UDim2.new(1, -10, 0, altoFila())
+		end
+	end
+end
+-- Al abrir por primera vez (o cambiar el tamaño de la pantalla) el alto de la
+-- lista se calcula un momento después: entonces se reajustan las filas
+lista:GetPropertyChangedSignal("AbsoluteSize"):Connect(ajustarFilas)
+
 local function pedir(que: string, id: string)
 	if ocupado then
 		return
@@ -137,16 +161,24 @@ dibujar = function(estado)
 	mensaje.Text = estado.mensaje or ""
 	mensaje.TextColor3 = if estado.ok then TEXTO else Color3.fromRGB(255, 120, 100)
 
+	-- Al rearmar la lista el scroll se iría arriba: se guarda y se regresa
+	-- (si no, el siguiente clic caería en otro objeto)
+	local scroll = lista.CanvasPosition
 	for _, hijo in ipairs(lista:GetChildren()) do
 		if hijo:IsA("Frame") then
 			hijo:Destroy()
 		end
 	end
+	task.defer(function()
+		lista.CanvasPosition = scroll
+	end)
 
 	for i, item in ipairs(estado.items) do
 		local fila = Instance.new("Frame")
 		fila.LayoutOrder = i
-		fila.Size = UDim2.fromScale(1, 0.3)
+		-- Ancho = el de la lista (menos la barra de scroll); alto en pixeles (dentro
+		-- de un ScrollingFrame la escala no sirve). ajustarFilas lo pone bien.
+		fila.Size = UDim2.new(1, -10, 0, altoFila())
 		fila.BackgroundColor3 = FILA
 		fila.Parent = lista
 		esquinas(fila, 8)
@@ -208,11 +240,37 @@ end
 -- Abrir / cerrar
 ----------------------------------------------------------------------
 
+-- Se cierra sola si el jugador se aleja de donde la abrió (o muere)
+local DISTANCIA_CIERRE = 12
+local vigilar: RBXScriptConnection?
+
+local function cerrarTienda()
+	gui.Enabled = false
+	if vigilar then
+		vigilar:Disconnect()
+		vigilar = nil
+	end
+end
+
 abrirEvento.OnClientEvent:Connect(function(estado)
 	gui.Enabled = true
+	lista.CanvasPosition = Vector2.zero
 	dibujar(estado)
+
+	local personaje = jugador.Character
+	local raiz = personaje and personaje:FindFirstChild("HumanoidRootPart") :: BasePart?
+	if vigilar then
+		vigilar:Disconnect()
+	end
+	if not raiz then
+		return
+	end
+	local desde = raiz.Position
+	vigilar = RunService.Heartbeat:Connect(function()
+		if not raiz.Parent or (raiz.Position - desde).Magnitude > DISTANCIA_CIERRE then
+			cerrarTienda()
+		end
+	end)
 end)
 
-cerrar.Activated:Connect(function()
-	gui.Enabled = false
-end)
+cerrar.Activated:Connect(cerrarTienda)
