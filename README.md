@@ -17,6 +17,7 @@ Todos los cuartos tienen vigas en el techo, zócalo y cornisa, glifos tallados b
 
 **Progreso guardado** (DataStore `TemploMaya_v1`): oro, tesoros encontrados, mejor tiempo y cosméticos. Al abrir el tesoro sale un resumen (tiempo, muertes, oro, récord); a quien no llegó le sale al derrumbarse el templo.
 **Tienda**: puesto del comerciante en la Entrada. Cosméticos que se compran con oro y se guardan: antorcha en la mano (150), estela dorada (300), sombrero de explorador (500).
+La antorcha y el sombrero usan los modelos `ServerStorage/Modelos/Antorcha` y `ServerStorage/Modelos/Sombrero` (viven en el lugar, no en git). Si faltan, se usan piezas simples. Antorcha: PrimaryPart con la antorcha en +Y y los Attachments `Punta` y `Agarre`. Sombrero: PrimaryPart con la copa en +Y y un `HatAttachment`. Mientras traes el sombrero, los demás sombreros de tu avatar se esconden.
 Para probar el guardado en Studio: publica el lugar y activa *Game Settings → Security → Enable Studio Access to API Services*.
 
 ## Estructura
