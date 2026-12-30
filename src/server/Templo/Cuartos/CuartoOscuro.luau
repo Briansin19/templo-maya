@@ -12,11 +12,11 @@ local Sonidos = require(script.Parent.Parent.Sonidos)
 local CuartoOscuro = {}
 
 local LOSA = 4
-local COLUMNAS = 10
+local COLUMNAS = 14
 local PLATAFORMA = 6
 CuartoOscuro.largo = PLATAFORMA + COLUMNAS * LOSA + PLATAFORMA
 
-local PROB_HOYO = 0.5 -- fuera del camino seguro
+local PROB_HOYO = 0.5 -- fuera del camino seguro (con dificultad máxima: 0.65)
 local DISTANCIA_ENCENDER = 14 -- alcanza aunque pases pegado al muro de enfrente (~12.5)
 local ENCENDIDO = 20 -- segundos que sigue prendido después de que se va el último jugador
 local SEPARACION_BRASEROS = 8
@@ -90,7 +90,7 @@ function CuartoOscuro.construir(ctx, carpeta: Folder, x0: number)
 	local firmes = camino(rng, filas)
 	for i = 0, COLUMNAS - 1 do
 		for j = 0, filas - 1 do
-			if firmes[i][j] or rng:NextNumber() >= PROB_HOYO then
+			if firmes[i][j] or rng:NextNumber() >= PROB_HOYO + 0.15 * (ctx.dificultad or 0) then
 				local color = C.PIEDRA_OSCURA:Lerp(C.PIEDRA, rng:NextNumber(0, 0.4))
 				Util.pieza(
 					carpeta,

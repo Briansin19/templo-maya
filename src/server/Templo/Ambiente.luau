@@ -330,7 +330,7 @@ local function vegetacion(carpeta: Instance, x0: number, largo: number, rng: Ran
 		end
 	end
 	-- Raíces del techo, entre las vigas
-	for _ = 1, math.floor(largo / 8) do
+	for _ = 1, math.floor(largo / 16) do
 		raiz(carpeta, x0 + rng:NextNumber(2, largo - 2), rng:NextNumber(-W / 2 + 1.5, W / 2 - 1.5), rng)
 	end
 	-- Musgo

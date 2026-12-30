@@ -11,11 +11,11 @@ local Sonidos = require(script.Parent.Parent.Sonidos)
 local PisoDerrumbe = {}
 
 local LOSA = 4
-local COLUMNAS = 9 -- losas a lo largo
+local COLUMNAS = 13 -- losas a lo largo
 local PLATAFORMA = 6 -- piso firme al inicio y al final
 PisoDerrumbe.largo = PLATAFORMA + COLUMNAS * LOSA + PLATAFORMA
 
-local TIEMBLA = 0.55 -- segundos entre pisarla y que caiga
+local TIEMBLA = 0.55 -- segundos entre pisarla y que caiga (con dificultad máxima: 0.4)
 local VUELVE = 5 -- segundos que tarda en volver a su lugar
 
 function PisoDerrumbe.construir(ctx, carpeta: Folder, x0: number)
@@ -23,6 +23,7 @@ function PisoDerrumbe.construir(ctx, carpeta: Folder, x0: number)
 	local C = Util.COLOR
 	local rng: Random = ctx.rng
 	local largo = PisoDerrumbe.largo
+	local tiembla = TIEMBLA - 0.15 * (ctx.dificultad or 0)
 	Util.sala(carpeta, x0, largo, { sinPiso = true })
 
 	local xPozo = x0 + PLATAFORMA
@@ -59,7 +60,7 @@ function PisoDerrumbe.construir(ctx, carpeta: Folder, x0: number)
 				task.spawn(function()
 					-- Tiembla
 					local t = 0
-					while t < TIEMBLA do
+					while t < tiembla do
 						losa.CFrame = origen * CFrame.new(rng:NextNumber(-0.06, 0.06), rng:NextNumber(-0.04, 0), rng:NextNumber(-0.06, 0.06))
 						t += task.wait(0.05)
 					end

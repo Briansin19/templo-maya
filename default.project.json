@@ -17,6 +17,9 @@
         },
         "OscuridadCliente": {
           "$path": "src/client/OscuridadCliente.client.luau"
+        },
+        "RondaCliente": {
+          "$path": "src/client/RondaCliente.client.luau"
         }
       }
     }

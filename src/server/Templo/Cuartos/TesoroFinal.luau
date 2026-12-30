@@ -49,7 +49,7 @@ function TesoroFinal.construir(ctx, carpeta: Folder, x0: number)
 				"Mejor tiempo: " .. Util.formatoTiempo(r.mejorTiempo) .. "  ·  Tesoros: " .. r.rondas,
 			}, 8)
 		end
-		ctx.alTerminar(jugador)
+		ctx.alTerminar(jugador, r) -- r = tiempo y muertes, para la tabla de la ronda
 	end)
 end
 

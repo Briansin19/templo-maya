@@ -285,7 +285,7 @@ local function friso(padre: Instance, x0: number, largo: number)
 	local W = Util.ANCHO
 	local C = Util.COLOR
 	local Y = 13.9
-	local PASO = 2
+	local PASO = 3 -- un escalón cada 3 studs (cada 2 eran demasiadas piezas en un templo largo)
 	local fondo = C.PIEDRA:Lerp(C.PIEDRA_OSCURA, 0.55)
 	local relieve = C.PIEDRA:Lerp(Color3.new(1, 1, 1), 0.05)
 	for _, lado in ipairs({ -1, 1 }) do
@@ -298,8 +298,8 @@ local function friso(padre: Instance, x0: number, largo: number)
 			-- Escalón: un bloque arriba o abajo, alternando, y uno vertical que los une
 			local dy = if i % 2 == 0 then 0.4 else -0.4
 			local z = lado * (W / 2 - 0.3)
-			local h = Util.pieza(padre, "Greca", Vector3.new(PASO - 0.3, 0.35, 0.12), CFrame.new(x, Y + dy, z), relieve, Enum.Material.Sandstone)
-			local v = Util.pieza(padre, "Greca", Vector3.new(0.35, 1.15, 0.12), CFrame.new(x + PASO / 2, Y, z), relieve, Enum.Material.Sandstone)
+			local h = Util.pieza(padre, "Greca", Vector3.new(PASO - 0.35, 0.4, 0.12), CFrame.new(x, Y + dy, z), relieve, Enum.Material.Sandstone)
+			local v = Util.pieza(padre, "Greca", Vector3.new(0.4, 1.2, 0.12), CFrame.new(x + PASO / 2, Y, z), relieve, Enum.Material.Sandstone)
 			soloAdorno(h)
 			soloAdorno(v)
 		end
@@ -504,8 +504,9 @@ function Util.resumen(jugador: Player, titulo: string, lineas: { string }, segun
 	gui.DisplayOrder = 5
 
 	local marco = Instance.new("Frame")
-	marco.AnchorPoint = Vector2.new(0.5, 0.5)
-	marco.Position = UDim2.fromScale(0.5, 0.5)
+	-- Abajo del centro: arriba van el aviso y la cuenta regresiva del derrumbe
+	marco.AnchorPoint = Vector2.new(0.5, 0)
+	marco.Position = UDim2.fromScale(0.5, 0.42)
 	marco.Size = UDim2.fromScale(0.5, 0.45)
 	marco.BackgroundColor3 = Color3.fromRGB(30, 22, 15)
 	marco.BackgroundTransparency = 0.1

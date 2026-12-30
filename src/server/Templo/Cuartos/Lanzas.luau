@@ -3,7 +3,7 @@ local TweenService = game:GetService("TweenService")
 local Util = require(script.Parent.Parent.Util)
 local Sonidos = require(script.Parent.Parent.Sonidos)
 
-local FILAS = 5
+local FILAS = 7
 local SEPARACION_FILAS = 10
 
 local Lanzas = {}
@@ -25,8 +25,10 @@ function Lanzas.construir(ctx, carpeta: Folder, x0: number)
 	Util.sala(carpeta, x0, Lanzas.largo)
 
 	-- Cada ronda el ritmo cambia un poco
+	-- Con más dificultad, las lanzas pasan menos tiempo abajo (menos tiempo para cruzar)
+	local dificultad = ctx.dificultad or 0
 	local tiempoArriba = rng:NextNumber(1.0, 1.4)
-	local tiempoAbajo = rng:NextNumber(1.5, 2.0)
+	local tiempoAbajo = rng:NextNumber(1.5, 2.0) - 0.35 * dificultad
 	local desfase = rng:NextNumber(0.7, 1.2)
 
 	local filtro = OverlapParams.new()

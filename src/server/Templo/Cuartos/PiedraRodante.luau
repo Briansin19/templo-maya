@@ -15,7 +15,7 @@ local Util = require(script.Parent.Parent.Util)
 local Sonidos = require(script.Parent.Parent.Sonidos)
 
 local PiedraRodante = {}
-PiedraRodante.largo = 70
+PiedraRodante.largo = 92
 
 local RADIO = 6.5 -- deja libres las antorchas de los muros
 local VELOCIDAD = 16 -- igual que el personaje: si no te detienes no te alcanza, si dudas sí
@@ -29,6 +29,7 @@ local ALCANCE = RADIO * 0.6
 -- Columnas caídas: bloques de cara recta (a un cilindro el personaje se sube
 -- caminando por la curva). 3 de alto: hay que saltar; chocar te detiene.
 local ALTO_COLUMNA = 3
+local COLUMNAS_CAIDAS = 5
 local X_FIN = 12 -- se rompe a esta distancia del final del cuarto (lo de después es seguro)
 local ESPERA_REARMAR = 3
 
@@ -69,6 +70,8 @@ function PiedraRodante.construir(ctx, carpeta: Folder, x0: number)
 	local W, H = Util.ANCHO, Util.ALTO
 	local rng: Random = ctx.rng
 	local largo = PiedraRodante.largo
+	-- Con dificultad la bola va un poco más rápido que tú: no puedes dudar nada
+	local velocidad = VELOCIDAD + 2 * (ctx.dificultad or 0) -- hasta 18: te va comiendo ventaja
 	Util.sala(carpeta, x0, largo, { sinEscombros = true })
 
 	-- Marca en el piso: piedras agrietadas que avisan
@@ -83,7 +86,7 @@ function PiedraRodante.construir(ctx, carpeta: Folder, x0: number)
 	-- Columnas caídas de muro a muro (hay que saltarlas: no se pueden rodear).
 	-- Sus lugares se eligen una vez: al rearmar salen en el mismo sitio.
 	local lugares = {}
-	for i = 1, 3 do
+	for i = 1, COLUMNAS_CAIDAS do
 		table.insert(lugares, {
 			x = x0 + X_MARCA + 8 + (i - 1) * 10 + rng:NextNumber(-1.5, 1.5),
 			largo = W,
@@ -136,7 +139,7 @@ function PiedraRodante.construir(ctx, carpeta: Folder, x0: number)
 				vy -= 80 * dt
 				y = math.max(1 + RADIO, y + vy * dt)
 			else
-				v = math.min(VELOCIDAD, v + ACELERACION * dt)
+				v = math.min(velocidad, v + ACELERACION * dt)
 			end
 			x += v * dt
 			giro -= v * dt / RADIO

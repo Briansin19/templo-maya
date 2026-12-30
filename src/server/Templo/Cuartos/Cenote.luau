@@ -1,14 +1,18 @@
 --[[
 	Cenote: un pozo de agua profundo. Hay que cruzar saltando por pilares de piedra.
-	En cada columna hay dos pilares: uno aguanta y el otro se hunde.
+	En cada columna hay dos pilares: uno aguanta y el otro es falso.
 	Cuál es cuál cambia cada ronda. Caer al agua = morir.
+
+	El falso NO tiene colisión desde el principio: se ve sólido, pero lo
+	atraviesas en cuanto lo pisas. (Antes se hundía 0.15 s después de pisarlo,
+	y brincando rápido se podía cruzar pisando falsos sin caer.)
 ]]
 local Players = game:GetService("Players")
 local TweenService = game:GetService("TweenService")
 local Util = require(script.Parent.Parent.Util)
 local Sonidos = require(script.Parent.Parent.Sonidos)
 
-local COLUMNAS = 9
+local COLUMNAS = 12
 local SEPARACION = 7.5 -- distancia entre columnas: hay que brincar, no se puede caminar
 local RESPAWN_PIEDRA = 4 -- segundos para que la piedra falsa vuelva a salir
 
@@ -147,7 +151,9 @@ function Cenote.construir(ctx, carpeta: Folder, x0: number)
 
 	-- Un pilar: tapa donde se pisa, columna que baja al fondo y una franja de musgo en el agua
 	local function crearPilar(x: number, z: number): { BasePart }
-		local d = rng:NextNumber(3.6, 4.0) -- diámetro del pilar: más chico = más difícil
+		-- Diámetro del pilar: más chico = más difícil (se achica con la dificultad)
+		local dificultad = ctx.dificultad or 0
+		local d = rng:NextNumber(3.6, 4.0) - 0.5 * dificultad
 		local tono = C.PIEDRA:Lerp(C.PIEDRA_OSCURA, rng:NextNumber(0, 0.5))
 		local giroY = CFrame.Angles(0, rng:NextNumber(0, math.pi * 2), 0)
 
@@ -175,6 +181,9 @@ function Cenote.construir(ctx, carpeta: Folder, x0: number)
 
 	local function hacerFalsa(partes: { BasePart })
 		local tapa = partes[1]
+		-- Sin colisión desde el principio: lo atraviesas sin importar qué tan
+		-- rápido brinques ni tu ping. Touched sigue funcionando (CanTouch).
+		tapa.CanCollide = false
 		local originales = {}
 		for i, p in ipairs(partes) do
 			originales[i] = p.CFrame
@@ -185,12 +194,11 @@ function Cenote.construir(ctx, carpeta: Folder, x0: number)
 				return
 			end
 			hundiendose = true
+			-- Solo se ve: se hunde para que quede claro qué pasó
 			Sonidos.en(tapa, "piedraHunde")
-			task.wait(0.15)
 			for i, p in ipairs(partes) do
 				TweenService:Create(p, TweenInfo.new(0.3), { CFrame = originales[i] - Vector3.new(0, 4, 0) }):Play()
 			end
-			tapa.CanCollide = false
 			task.wait(RESPAWN_PIEDRA)
 			if not carpeta.Parent then
 				return
@@ -198,7 +206,6 @@ function Cenote.construir(ctx, carpeta: Folder, x0: number)
 			for i, p in ipairs(partes) do
 				p.CFrame = originales[i]
 			end
-			tapa.CanCollide = true
 			hundiendose = false
 		end)
 	end

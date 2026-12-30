@@ -1,5 +1,5 @@
 --[[
-	Templo Maya — v0.2 (cuartos al azar)
+	Templo Maya — v0.4 (6 retos por ronda, dificultad que sube)
 	Va en: ServerScriptService como Script llamado "Templo",
 	con sus ModuleScripts hijos (Util, Jugadores, Generador y la carpeta Cuartos).
 
@@ -10,6 +10,8 @@
 
 local Lighting = game:GetService("Lighting")
 local Players = game:GetService("Players")
+local Debris = game:GetService("Debris")
+local RunService = game:GetService("RunService")
 
 local Util = require(script.Util)
 local Jugadores = require(script.Jugadores)
@@ -18,6 +20,10 @@ local Sonidos = require(script.Sonidos)
 local Tienda = require(script.Tienda)
 
 local SEGUNDOS_ANTES_DE_REINICIAR = 15
+local SEGUNDOS_TEMBLOR = 5 -- al final de la cuenta: tiembla y caen piedras
+local SEGUNDOS_TABLA = 7
+-- La dificultad sube con cada ronda hasta llegar al máximo en esta ronda
+local RONDA_DIFICULTAD_MAXIMA = 6
 
 -- Ambiente: de noche, para que se luzcan las antorchas
 Lighting.ClockTime = 20
@@ -73,30 +79,85 @@ local templo: Folder? = nil
 local terminando = false
 local nuevaRonda: () -> ()
 
-local function alTerminar(ganador: Player)
+-- Quién llegó al tesoro esta ronda, en orden de llegada
+type Llegada = { nombre: string, tiempo: number, muertes: number }
+local llegadas: { Llegada } = {}
+
+-- Piedras que caen del techo cerca de cada jugador (solo se ven: no hacen daño)
+local function caenPiedras()
+	local rng = Random.new()
+	for _, jugador in ipairs(Players:GetPlayers()) do
+		local raiz = jugador.Character and jugador.Character:FindFirstChild("HumanoidRootPart") :: BasePart?
+		if raiz and templo then
+			for _ = 1, 3 do
+				local d = rng:NextNumber(0.6, 1.4)
+				-- Justo bajo el techo, cerca del jugador y dentro del pasillo
+				local x = raiz.Position.X + rng:NextNumber(-10, 10)
+				local z = math.clamp(raiz.Position.Z + rng:NextNumber(-6, 6), -Util.ANCHO / 2 + 1.5, Util.ANCHO / 2 - 1.5)
+				local piedra = Util.pieza(
+					templo,
+					"PiedraCayendo",
+					Vector3.new(d, d * 0.8, d),
+					CFrame.new(x, Util.ALTO - 1, z) * CFrame.Angles(rng:NextNumber(0, 6), rng:NextNumber(0, 6), 0),
+					Util.COLOR.PIEDRA_OSCURA,
+					Enum.Material.Slate
+				)
+				piedra.Anchored = false
+				piedra.CanTouch = false
+				piedra.CanQuery = false
+				piedra.Massless = true
+				Debris:AddItem(piedra, 4)
+			end
+			Sonidos.en(raiz, "derrumbe", 30)
+		end
+	end
+end
+
+-- Tabla con los resultados de la ronda, para todos
+local function mostrarTabla()
+	local lineas = {}
+	for i, l in ipairs(llegadas) do
+		if i > 5 then
+			break
+		end
+		table.insert(lineas, string.format("%d. %s — %s · %d muertes", i, l.nombre, Util.formatoTiempo(l.tiempo), l.muertes))
+	end
+	if #llegadas == 0 then
+		table.insert(lineas, "Nadie llegó al tesoro")
+	end
+	for _, jugador in ipairs(Players:GetPlayers()) do
+		local propias = table.clone(lineas)
+		local r = Jugadores.resumenSinLlegar(jugador)
+		if r then
+			table.insert(propias, string.format("Tú no llegaste · %d muertes · +%d oro", r.muertes, r.oro))
+		end
+		Util.resumen(jugador, "Resultados de la ronda " .. ronda, propias, SEGUNDOS_TABLA)
+	end
+end
+
+-- Alguien abrió el tesoro. El primero arranca la cuenta regresiva; los demás
+-- que lleguen antes de que se derrumbe también quedan en la tabla.
+local function alTerminar(jugador: Player, r: any?)
+	if r then
+		table.insert(llegadas, { nombre = jugador.DisplayName, tiempo = r.tiempo, muertes = r.muertes })
+	end
 	if terminando then
 		return
 	end
 	terminando = true
-	Util.aviso(ganador.Name .. " encontró el tesoro. El templo se derrumba en " .. SEGUNDOS_ANTES_DE_REINICIAR .. " s", 6)
-	task.wait(SEGUNDOS_ANTES_DE_REINICIAR)
+	Util.aviso("¡" .. jugador.DisplayName .. " encontró el tesoro!", 5)
 
-	-- Resumen para los que no alcanzaron a llegar
-	local hayResumen = false
-	for _, jugador in ipairs(Players:GetPlayers()) do
-		local r = Jugadores.resumenSinLlegar(jugador)
-		if r then
-			hayResumen = true
-			Util.resumen(jugador, "El templo se derrumbó", {
-				"No llegaste al tesoro esta vez",
-				"Muertes: " .. r.muertes,
-				"Oro ganado: +" .. r.oro,
-			}, 6)
-		end
+	-- El cliente (RondaCliente) muestra la cuenta y hace temblar la cámara
+	workspace:SetAttribute("DerrumbeEn", workspace:GetServerTimeNow() + SEGUNDOS_ANTES_DE_REINICIAR)
+	task.wait(SEGUNDOS_ANTES_DE_REINICIAR - SEGUNDOS_TEMBLOR)
+	for _ = 1, SEGUNDOS_TEMBLOR do
+		caenPiedras()
+		task.wait(1)
 	end
-	if hayResumen then
-		task.wait(5)
-	end
+	workspace:SetAttribute("DerrumbeEn", nil)
+
+	mostrarTabla()
+	task.wait(SEGUNDOS_TABLA)
 
 	nuevaRonda()
 	terminando = false
@@ -107,14 +168,24 @@ nuevaRonda = function()
 	if templo then
 		templo:Destroy()
 	end
+	table.clear(llegadas)
+	workspace:SetAttribute("DerrumbeEn", nil)
+	local dificultad = math.clamp((ronda - 1) / (RONDA_DIFICULTAD_MAXIMA - 1), 0, 1)
+	-- Solo en Studio: workspace.ProbarDificultad (0 a 1) para probar sin jugar varias rondas
+	local prueba = workspace:GetAttribute("ProbarDificultad")
+	if RunService:IsStudio() and type(prueba) == "number" then
+		dificultad = math.clamp(prueba, 0, 1)
+	end
 	templo = Generador.generar({
 		rng = Random.new(),
 		jugadores = Jugadores,
 		alTerminar = alTerminar,
+		dificultad = dificultad,
 	})
 	Jugadores.reiniciarRonda()
 	task.delay(1.5, function()
-		Util.aviso("Ronda " .. ronda .. ": encuentra el tesoro del templo", 4)
+		local extra = if ronda > 1 then " (cada vez más difícil)" else ""
+		Util.aviso("Ronda " .. ronda .. ": encuentra el tesoro del templo" .. extra, 4)
 	end)
 end
 

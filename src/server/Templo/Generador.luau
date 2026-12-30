@@ -2,8 +2,9 @@
 	Generador: arma un templo nuevo con cuartos al azar.
 
 	Estructura de una ronda:
-	  Entrada → reto → reto → Descanso → reto → reto → Descanso → ... → TesoroFinal
-	Los retos se eligen al azar sin repetir el mismo dos veces seguidas.
+	  Entrada → reto → reto → Descanso → reto → reto → Descanso → reto → reto → TesoroFinal
+	Los retos se eligen al azar y no se repiten dentro de la ronda (si hay
+	menos tipos que lugares, solo se evita repetir el mismo dos veces seguidas).
 	Para agregar un reto nuevo: crea su módulo en Cuartos/ y súmalo a RETOS.
 ]]
 local RunService = game:GetService("RunService")
@@ -14,7 +15,7 @@ local Cuartos = script.Parent.Cuartos
 local Generador = {}
 
 local RETOS = { "Lanzas", "Acertijo", "Cenote", "PiedraRodante", "PisoDerrumbe", "CuartoOscuro" }
-local RETOS_POR_RONDA = 4
+local RETOS_POR_RONDA = 6
 local RETOS_ENTRE_DESCANSOS = 2
 
 -- Solo en Studio: workspace con el atributo ProbarRetos = "PiedraRodante,CuartoOscuro"
@@ -51,14 +52,25 @@ local function elegirSecuencia(rng: Random): { string }
 
 	local secuencia = { "Entrada" }
 	local anterior: string? = nil
+	local usados: { [string]: boolean } = {}
 	for i = 1, RETOS_POR_RONDA do
 		local opciones = {}
 		for _, reto in ipairs(RETOS) do
-			if reto ~= anterior then
+			if reto ~= anterior and not usados[reto] then
 				table.insert(opciones, reto)
 			end
 		end
+		if #opciones == 0 then
+			-- Ya salieron todos: se vale repetir, pero no el mismo seguido
+			table.clear(usados)
+			for _, reto in ipairs(RETOS) do
+				if reto ~= anterior then
+					table.insert(opciones, reto)
+				end
+			end
+		end
 		local reto = opciones[rng:NextInteger(1, #opciones)]
+		usados[reto] = true
 		table.insert(secuencia, reto)
 		anterior = reto
 		if i % RETOS_ENTRE_DESCANSOS == 0 and i < RETOS_POR_RONDA then
@@ -69,7 +81,7 @@ local function elegirSecuencia(rng: Random): { string }
 	return secuencia
 end
 
--- ctxBase trae: rng, jugadores, alTerminar
+-- ctxBase trae: rng, jugadores, alTerminar, dificultad (0 a 1: sube con las rondas)
 function Generador.generar(ctxBase): Folder
 	local templo = Instance.new("Folder")
 	templo.Name = "Templo"
@@ -81,6 +93,7 @@ function Generador.generar(ctxBase): Folder
 		rng = ctxBase.rng,
 		jugadores = ctxBase.jugadores,
 		alTerminar = ctxBase.alTerminar,
+		dificultad = ctxBase.dificultad or 0,
 		siguienteCheckpoint = function(): number
 			checkpoints += 1
 			return checkpoints
