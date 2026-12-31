@@ -2,6 +2,7 @@
 -- Aquí está el puesto del comerciante (la tienda).
 local Util = require(script.Parent.Parent.Util)
 local Tienda = require(script.Parent.Parent.Tienda)
+local Records = require(script.Parent.Parent.Records)
 
 local Entrada = {}
 Entrada.largo = 20
@@ -41,6 +42,9 @@ function Entrada.construir(ctx, carpeta: Folder, x0: number)
 	Util.pieza(carpeta, "Mercancia", Vector3.new(0.6, 1, 0.6), CFrame.new(xP + 1.3, 3.9, -5.4), Color3.fromRGB(150, 80, 45), Enum.Material.Sand)
 
 	Util.etiqueta(mostrador, "Comerciante")
+
+	-- Tablero con los mejores tiempos de todos los jugadores, en el muro de enfrente
+	Records.tablero(carpeta, CFrame.new(x0 + 15.6, 5.8, Util.ANCHO / 2 - 0.2))
 
 	local prompt = Instance.new("ProximityPrompt")
 	prompt.ActionText = "Comerciar"

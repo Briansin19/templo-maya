@@ -10,11 +10,22 @@
 local RunService = game:GetService("RunService")
 local Util = require(script.Parent.Util)
 local Ambiente = require(script.Parent.Ambiente)
+local Sonidos = require(script.Parent.Sonidos)
 local Cuartos = script.Parent.Cuartos
 
 local Generador = {}
 
-local RETOS = { "Lanzas", "Acertijo", "Cenote", "PiedraRodante", "PisoDerrumbe", "CuartoOscuro" }
+local RETOS = {
+	"Lanzas",
+	"Acertijo",
+	"Cenote",
+	"PiedraRodante",
+	"PisoDerrumbe",
+	"CuartoOscuro",
+	"ParedesCierran",
+	"PuenteColgante",
+	"Kukulkan",
+}
 local RETOS_POR_RONDA = 6
 local RETOS_ENTRE_DESCANSOS = 2
 
@@ -83,6 +94,17 @@ end
 
 -- ctxBase trae: rng, jugadores, alTerminar, dificultad (0 a 1: sube con las rondas)
 function Generador.generar(ctxBase): Folder
+	-- Lo que los cuartos dejan fuera de su carpeta (p. ej. el agua de Terrain del
+	-- cenote) se limpia antes de armar el templo nuevo
+	for _, modulo in ipairs(Cuartos:GetChildren()) do
+		if modulo:IsA("ModuleScript") then
+			local cuarto = require(modulo)
+			if type(cuarto.limpiar) == "function" then
+				cuarto.limpiar()
+			end
+		end
+	end
+
 	local templo = Instance.new("Folder")
 	templo.Name = "Templo"
 	templo.Parent = workspace
@@ -106,6 +128,14 @@ function Generador.generar(ctxBase): Folder
 		local cuarto = require(Cuartos:FindFirstChild(nombre))
 		local carpeta = Instance.new("Folder")
 		carpeta.Name = string.format("%02d_%s", i, nombre)
+		-- Tramo del cuarto en X y su sonido de ambiente (los usan los scripts del cliente)
+		carpeta:SetAttribute("Desde", x)
+		carpeta:SetAttribute("Hasta", x + cuarto.largo)
+		local ambiente = Sonidos.AMBIENTE_CUARTO[nombre]
+		if ambiente then
+			carpeta:SetAttribute("SonidoAmbiente", ambiente.id)
+			carpeta:SetAttribute("VolumenAmbiente", ambiente.volumen)
+		end
 		carpeta.Parent = templo
 		cuarto.construir(ctx, carpeta, x)
 		-- Adornos: si algo falla aquí, el cuarto queda sin adornos pero la ronda sigue

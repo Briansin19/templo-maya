@@ -20,6 +20,18 @@
         },
         "RondaCliente": {
           "$path": "src/client/RondaCliente.client.luau"
+        },
+        "AmbienteCliente": {
+          "$path": "src/client/AmbienteCliente.client.luau"
+        },
+        "LucesCliente": {
+          "$path": "src/client/LucesCliente.client.luau"
+        },
+        "VientoCliente": {
+          "$path": "src/client/VientoCliente.client.luau"
+        },
+        "CenoteCliente": {
+          "$path": "src/client/CenoteCliente.client.luau"
         }
       }
     }

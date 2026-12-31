@@ -21,7 +21,11 @@ local Ambiente = {}
 local CUARTOS_TRANQUILOS = { Entrada = true, Descanso = true, TesoroFinal = true }
 -- Cuartos con pozo en vez de piso normal (sin zócalo): nada de musgo en el
 -- zócalo, y los objetos solo donde haya "Piso" firme debajo
-local CUARTOS_CON_POZO = { Cenote = true, PisoDerrumbe = true, CuartoOscuro = true }
+local CUARTOS_CON_POZO = { Cenote = true, PisoDerrumbe = true, CuartoOscuro = true, PuenteColgante = true, ParedesCierran = true }
+-- Cuartos donde algo se mueve pegado a los muros: sin objetos (y sin
+-- vegetación en ParedesCierran, que quedaría atravesada por los muros)
+local SIN_OBJETOS = { ParedesCierran = true, Kukulkan = true }
+local SIN_VEGETACION = { ParedesCierran = true }
 -- Cuartos donde la oscuridad es parte del reto: sin rayos de luz
 local CUARTOS_OSCUROS = { CuartoOscuro = true }
 
@@ -386,8 +390,12 @@ function Ambiente.decorar(carpeta: Instance, nombre: string, x0: number, largo: 
 	-- Los objetos primero: así no los tapan las enredaderas ni el musgo
 	-- (que no cuentan como obstáculo porque no tienen colisión ni son del reto).
 	-- hayPiso() ya evita los pozos, así que se intenta en todos los cuartos.
-	objetos(carpeta, x0, largo, rng, tranquilo)
-	vegetacion(carpeta, x0, largo, rng, conPiso)
+	if not SIN_OBJETOS[nombre] then
+		objetos(carpeta, x0, largo, rng, tranquilo)
+	end
+	if not SIN_VEGETACION[nombre] then
+		vegetacion(carpeta, x0, largo, rng, conPiso)
+	end
 	if conPiso and not CUARTOS_OSCUROS[nombre] and rng:NextNumber() < 0.4 then
 		rayoDeLuz(carpeta, x0, largo, rng)
 	end

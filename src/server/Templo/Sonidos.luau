@@ -29,6 +29,24 @@ Sonidos.IDS = {
 	checkpoint = "rbxassetid://9116395089", -- campanita o tono místico
 	monedas = "rbxassetid://9113849583", -- monedas
 	cofre = "rbxassetid://9120873624", -- cofre abriéndose / fanfarria corta
+
+	-- Retos nuevos
+	siseo = "rbxassetid://9119303588", -- serpiente: cascabel y siseo
+	rugido = "rbxassetid://9113980319", -- criatura grande rugiendo (Kukulkán despierta)
+	tablaRompe = "rbxassetid://9125407239", -- madera que cruje y se rompe
+	madera = "rbxassetid://9126263691", -- crujido de madera (al pisar el puente)
+	viento = "rbxassetid://105585374282271", -- ráfaga de viento (puente)
+}
+
+-- Ambiente de cada cuarto: lo toca AmbienteCliente (en 2D) mientras estás dentro.
+-- El Generador lo pone en el atributo SonidoAmbiente de la carpeta del cuarto.
+Sonidos.AMBIENTE_CUARTO = {
+	Entrada = { id = "rbxassetid://9114894515", volumen = 0.25 }, -- selva de noche: insectos y brisa
+	Descanso = { id = "rbxassetid://9114894515", volumen = 0.3 },
+	Cenote = { id = "rbxassetid://9120505101", volumen = 0.6 }, -- agua que escurre en una cueva
+	CuartoOscuro = { id = "rbxassetid://9118747853", volumen = 0.45 }, -- viento grave
+	PuenteColgante = { id = "rbxassetid://9120832471", volumen = 0.5 }, -- madera crujiendo
+	Kukulkan = { id = "rbxassetid://9119303588", volumen = 0.2 }, -- cascabel de serpiente
 }
 
 -- Volumen base por sonido (0 a 1). Lo que no esté aquí usa 0.6.
@@ -51,15 +69,16 @@ local function crear(nombre: string, padre: Instance): Sound?
 	return s
 end
 
--- Suena una vez en la posición de una parte (se oye más fuerte de cerca)
-function Sonidos.en(parte: BasePart, nombre: string, alcance: number?)
+-- Suena una vez en la posición de una parte (se oye más fuerte de cerca).
+-- duracion: córtalo antes (para audios largos de los que solo se quiere el principio)
+function Sonidos.en(parte: BasePart, nombre: string, alcance: number?, duracion: number?)
 	local s = crear(nombre, parte)
 	if not s then
 		return
 	end
 	s.RollOffMaxDistance = alcance or 80
 	s:Play()
-	Debris:AddItem(s, 15)
+	Debris:AddItem(s, duracion or 15)
 end
 
 -- Bucle pegado a una parte (p. ej. el fuego de una antorcha)

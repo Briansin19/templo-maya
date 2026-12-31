@@ -18,6 +18,7 @@ local Jugadores = require(script.Jugadores)
 local Generador = require(script.Generador)
 local Sonidos = require(script.Sonidos)
 local Tienda = require(script.Tienda)
+local Records = require(script.Records)
 
 local SEGUNDOS_ANTES_DE_REINICIAR = 15
 local SEGUNDOS_TEMBLOR = 5 -- al final de la cuenta: tiembla y caen piedras
@@ -30,6 +31,14 @@ Lighting.ClockTime = 20
 Lighting.Brightness = 1
 Lighting.Ambient = Color3.fromRGB(35, 28, 22)
 Lighting.OutdoorAmbient = Color3.fromRGB(55, 45, 35)
+
+-- Agua del cenote (Terrain): verde azulada y clara, con olas suaves
+local terreno = workspace.Terrain
+terreno.WaterColor = Color3.fromRGB(20, 115, 110)
+terreno.WaterTransparency = 0.75
+terreno.WaterReflectance = 0.35
+terreno.WaterWaveSize = 0.08
+terreno.WaterWaveSpeed = 6
 
 -- Neblina cálida: el fondo del pasillo se pierde en la oscuridad (da profundidad)
 local atmosfera = Lighting:FindFirstChildOfClass("Atmosphere") or Instance.new("Atmosphere")
@@ -70,6 +79,13 @@ if baseplate and baseplate:IsA("BasePart") then
 	baseplate.CFrame -= Vector3.new(0, 40, 0)
 end
 
+-- Al cargar su perfil, su mejor tiempo entra al tablero global (si no estaba o era peor)
+Jugadores.alCargar(function(jugador)
+	local perfil = Jugadores.perfil(jugador)
+	if perfil then
+		Records.registrar(jugador, perfil.mejorTiempo)
+	end
+end)
 Jugadores.iniciar()
 Tienda.iniciar()
 Sonidos.ambiente()
@@ -140,6 +156,11 @@ end
 local function alTerminar(jugador: Player, r: any?)
 	if r then
 		table.insert(llegadas, { nombre = jugador.DisplayName, tiempo = r.tiempo, muertes = r.muertes })
+		-- Las rondas de prueba de Studio (ProbarRetos: templo más corto) no cuentan para el tablero global
+		local rondaDePrueba = RunService:IsStudio() and workspace:GetAttribute("ProbarRetos") ~= nil
+		if not rondaDePrueba then
+			task.spawn(Records.registrar, jugador, r.mejorTiempo)
+		end
 	end
 	if terminando then
 		return

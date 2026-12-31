@@ -3,6 +3,9 @@
 	En cada columna hay dos pilares: uno aguanta y el otro es falso.
 	Cuál es cuál cambia cada ronda. Caer al agua = morir.
 
+	Al llegar a la orilla, una estela de luz brinca una sola vez por los
+	pilares buenos (CenoteCliente) para que se pueda memorizar el camino.
+
 	El falso NO tiene colisión desde el principio: se ve sólido, pero lo
 	atraviesas en cuanto lo pisas. (Antes se hundía 0.15 s después de pisarlo,
 	y brincando rápido se podía cruzar pisando falsos sin caer.)
@@ -16,16 +19,28 @@ local COLUMNAS = 12
 local SEPARACION = 7.5 -- distancia entre columnas: hay que brincar, no se puede caminar
 local RESPAWN_PIEDRA = 4 -- segundos para que la piedra falsa vuelva a salir
 
-local AGUA_TOPE = 1 -- la superficie del agua queda a la altura del piso
+local AGUA_TOPE = 1 -- de aquí para abajo te ahogas (a la altura del piso)
+local SUPERFICIE = 0.6 -- donde se ve la superficie del agua (un poco abajo del piso)
 local FONDO = -14 -- fondo del pozo
 local TOPE_PIEDRA = 2 -- donde se para el jugador
 
 local Cenote = {}
+
+-- Zonas donde se puso agua de Terrain (el agua no se borra sola con el cuarto)
+local zonasDeAgua: { { cf: CFrame, tam: Vector3 } } = {}
+
+-- La llama el Generador ANTES de armar un templo nuevo: vacía el agua vieja.
+-- (Si se hiciera al destruirse el cuarto, el evento llega tarde y borra el agua nueva.)
+function Cenote.limpiar()
+	for _, z in ipairs(zonasDeAgua) do
+		workspace.Terrain:FillBlock(z.cf, z.tam + Vector3.new(4, 2, 0), Enum.Material.Air)
+	end
+	table.clear(zonasDeAgua)
+end
 local LARGO_AGUA = 5 + (COLUMNAS - 1) * SEPARACION + 3
 Cenote.largo = LARGO_AGUA + 3
 
 local COLOR_AGUA = Color3.fromRGB(25, 110, 120)
-local COLOR_HONDO = Color3.fromRGB(5, 35, 45)
 local COLOR_MUSGO = Color3.fromRGB(60, 95, 45)
 local COLOR_RAIZ = Color3.fromRGB(70, 100, 45)
 
@@ -51,7 +66,14 @@ function Cenote.construir(ctx, carpeta: Folder, x0: number)
 	-- quedan 0.05 debajo del piso (si su tope coincide con el de las losas
 	-- vecinas, parpadean); las de los lados llegan justo al muro (sin rendija).
 	local altoPared = altoPozo - 0.05
-	Util.pieza(carpeta, "FondoPozo", Vector3.new(LARGO_AGUA, 1, W), CFrame.new(xAgua, FONDO - 0.5, 0), C.PIEDRA_OSCURA, Enum.Material.Rock)
+	-- Fondo claro (arena y piedras): se ve a través del agua
+	Util.pieza(carpeta, "FondoPozo", Vector3.new(LARGO_AGUA, 1, W), CFrame.new(xAgua, FONDO - 0.5, 0), Color3.fromRGB(150, 135, 100), Enum.Material.Sand)
+	for _ = 1, 14 do
+		local t = rng:NextNumber(1, 2.5)
+		local roca = Util.pieza(carpeta, "RocaFondo", Vector3.new(t * 1.3, t * 0.6, t), CFrame.new(x0 + rng:NextNumber(2, LARGO_AGUA - 2), FONDO + t * 0.2, rng:NextNumber(-W / 2 + 1.5, W / 2 - 1.5)) * CFrame.Angles(0, rng:NextNumber(0, 6), 0), C.PIEDRA_OSCURA:Lerp(Color3.fromRGB(60, 90, 70), rng:NextNumber(0, 0.5)), Enum.Material.Slate)
+		sinColision(roca)
+		roca.CastShadow = false
+	end
 	for _, lado in ipairs({ -1, 1 }) do
 		Util.pieza(carpeta, "ParedPozo", Vector3.new(LARGO_AGUA, altoPozo, 2), CFrame.new(xAgua, FONDO + altoPozo / 2, lado * (W / 2 + 1)), C.PIEDRA_OSCURA, Enum.Material.Rock)
 	end
@@ -61,15 +83,15 @@ function Cenote.construir(ctx, carpeta: Folder, x0: number)
 	-- Orilla de llegada
 	Util.pieza(carpeta, "Orilla", Vector3.new(3, 1, W), CFrame.new(x0 + LARGO_AGUA + 1.5, 0.5, 0), C.PIEDRA_OSCURA, Enum.Material.Limestone)
 
-	-- Agua: superficie que se puede atravesar y un volumen oscuro abajo (se ve hondo)
-	local agua = Util.pieza(carpeta, "Agua", Vector3.new(LARGO_AGUA, 0.2, W), CFrame.new(xAgua, AGUA_TOPE - 0.1, 0), COLOR_AGUA, Enum.Material.Glass)
-	agua.Transparency = 0.35
-	agua.Reflectance = 0.15
-	sinColision(agua)
-	local hondo = Util.pieza(carpeta, "AguaHonda", Vector3.new(LARGO_AGUA, altoPozo - 0.4, W), CFrame.new(xAgua, FONDO + (altoPozo - 0.4) / 2, 0), COLOR_HONDO, Enum.Material.SmoothPlastic)
-	hondo.Transparency = 0.3
-	hondo.CastShadow = false
-	sinColision(hondo)
+	-- Agua de verdad (Terrain): transparente, con olas y reflejos; se ve el fondo.
+	-- Se deja 1 stud de margen en X para que no se asome bajo los cuartos vecinos.
+	-- En la ronda siguiente la vacía Cenote.limpiar().
+	local terreno = workspace.Terrain
+	local altoAgua = SUPERFICIE - FONDO
+	local cfAgua = CFrame.new(xAgua, FONDO + altoAgua / 2, 0)
+	local tamAgua = Vector3.new(LARGO_AGUA - 2, altoAgua, W)
+	terreno:FillBlock(cfAgua, tamAgua, Enum.Material.Water)
+	table.insert(zonasDeAgua, { cf = cfAgua, tam = tamAgua })
 
 	-- Brillo azulado que sale del agua
 	local brillo = Util.pieza(carpeta, "BrilloAgua", Vector3.new(1, 1, 1), CFrame.new(xAgua, 2, 0), COLOR_AGUA, Enum.Material.SmoothPlastic)
@@ -120,7 +142,7 @@ function Cenote.construir(ctx, carpeta: Folder, x0: number)
 			carpeta,
 			"Hoja",
 			Vector3.new(0.06, d, d),
-			CFrame.new(x0 + rng:NextNumber(1, LARGO_AGUA - 1), AGUA_TOPE + 0.03, rng:NextNumber(-W / 2 + 1, W / 2 - 1)) * DE_PIE,
+			CFrame.new(x0 + rng:NextNumber(1, LARGO_AGUA - 1), SUPERFICIE + 0.03, rng:NextNumber(-W / 2 + 1, W / 2 - 1)) * DE_PIE,
 			COLOR_MUSGO,
 			Enum.Material.Grass
 		)
@@ -218,6 +240,9 @@ function Cenote.construir(ctx, carpeta: Folder, x0: number)
 			local partes = crearPilar(x + rng:NextNumber(-0.3, 0.3), lado * 4 + rng:NextNumber(-0.3, 0.3))
 			if lado == ladoFalso then
 				hacerFalsa(partes)
+			else
+				-- El pilar bueno de esta columna: CenoteCliente pasa la estela por aquí
+				partes[1]:SetAttribute("Camino", i + 1)
 			end
 		end
 	end

@@ -44,6 +44,19 @@ function Util.humanoideDe(parte: BasePart): Humanoid?
 end
 
 -- Devuelve el jugador (vivo) dueño de la parte que tocó algo, o nil
+-- ¿Hay algún jugador con su personaje entre esas X (más un margen)?
+-- Sirve para que lo que se mueve en cada cuadro solo se mueva si alguien lo ve:
+-- cada movimiento se manda por la red a todos los jugadores.
+function Util.hayJugadorCerca(desde: number, hasta: number, margen: number): boolean
+	for _, jugador in ipairs(Players:GetPlayers()) do
+		local raiz = jugador.Character and jugador.Character:FindFirstChild("HumanoidRootPart") :: BasePart?
+		if raiz and raiz.Position.X > desde - margen and raiz.Position.X < hasta + margen then
+			return true
+		end
+	end
+	return false
+end
+
 function Util.jugadorDe(parte: BasePart): Player?
 	local humanoide = Util.humanoideDe(parte)
 	if not humanoide or humanoide.Health <= 0 then
