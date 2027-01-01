@@ -15,12 +15,29 @@ local RunService = game:GetService("RunService")
 
 local jugador = Players.LocalPlayer
 
+-- Cuartos de los dos templos: el normal (Templo) y el de la carrera (TemploCarrera)
+local function todosLosCuartos(): { Instance }
+	local lista = {}
+	for _, nombre in ipairs({ "Templo", "TemploCarrera" }) do
+		local templo = workspace:FindFirstChild(nombre)
+		if templo then
+			for _, cuarto in ipairs(templo:GetChildren()) do
+				table.insert(lista, cuarto)
+			end
+		end
+	end
+	return lista
+end
+
 local POR_SALTO = 0.42 -- segundos que tarda la chispa en brincar de un pilar al siguiente
 local ALTO_SALTO = 2.5
 local COLOR = Color3.fromRGB(255, 215, 110)
 local COLOR_FIN = Color3.fromRGB(90, 230, 210)
 
-local vistos: { [Instance]: boolean } = setmetatable({}, { __mode = "k" }) :: any
+-- Cenotes que ya te enseñaron el camino. Tabla normal (no débil): con llaves
+-- débiles Roblox puede soltar la entrada aunque el cuarto siga ahí, y la estela
+-- se repetía al alejarte y volver. Se limpia cuando el cuarto se destruye.
+local vistos: { [Instance]: boolean } = {}
 
 local function avisar(texto: string, segundos: number)
 	local gui = jugador:FindFirstChildOfClass("PlayerGui")
@@ -149,13 +166,15 @@ end
 while true do
 	task.wait(0.25)
 	local raiz = jugador.Character and jugador.Character:FindFirstChild("HumanoidRootPart") :: BasePart?
-	local templo = workspace:FindFirstChild("Templo")
-	if raiz and templo then
+	if raiz then
 		local x = raiz.Position.X
-		for _, cuarto in ipairs(templo:GetChildren()) do
+		for _, cuarto in ipairs(todosLosCuartos()) do
 			local desde = cuarto:GetAttribute("Desde")
 			if not vistos[cuarto] and type(desde) == "number" and string.find(cuarto.Name, "Cenote", 1, true) and x > desde - 8 and x < desde + 4 then
 				vistos[cuarto] = true
+				cuarto.Destroying:Once(function()
+					vistos[cuarto] = nil
+				end)
 				task.spawn(mostrar, cuarto, desde)
 			end
 		end

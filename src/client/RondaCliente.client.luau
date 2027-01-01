@@ -63,7 +63,8 @@ end
 
 RunService.RenderStepped:Connect(function()
 	local fin = workspace:GetAttribute("DerrumbeEn")
-	if type(fin) ~= "number" then
+	-- Quien está en la carrera (lobby o corriendo) no ve el derrumbe del templo normal
+	if type(fin) ~= "number" or jugador:GetAttribute("EnCarrera") then
 		if gui.Enabled then
 			gui.Enabled = false
 			dejarDeTemblar()

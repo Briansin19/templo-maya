@@ -15,6 +15,20 @@ local TweenService = game:GetService("TweenService")
 
 local jugador = Players.LocalPlayer
 
+-- Cuartos de los dos templos: el normal (Templo) y el de la carrera (TemploCarrera)
+local function todosLosCuartos(): { Instance }
+	local lista = {}
+	for _, nombre in ipairs({ "Templo", "TemploCarrera" }) do
+		local templo = workspace:FindFirstChild(nombre)
+		if templo then
+			for _, cuarto in ipairs(templo:GetChildren()) do
+				table.insert(lista, cuarto)
+			end
+		end
+	end
+	return lista
+end
+
 local FUNDIDO = TweenInfo.new(1.5, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut)
 
 local salida = Instance.new("AudioDeviceOutput")
@@ -44,11 +58,7 @@ local function reproductor(id: string): AudioPlayer
 end
 
 local function cuartoEn(x: number): Instance?
-	local templo = workspace:FindFirstChild("Templo")
-	if not templo then
-		return nil
-	end
-	for _, cuarto in ipairs(templo:GetChildren()) do
+	for _, cuarto in ipairs(todosLosCuartos()) do
 		local desde, hasta = cuarto:GetAttribute("Desde"), cuarto:GetAttribute("Hasta")
 		if type(desde) == "number" and type(hasta) == "number" and x >= desde and x < hasta then
 			return cuarto

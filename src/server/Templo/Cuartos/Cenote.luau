@@ -26,16 +26,18 @@ local TOPE_PIEDRA = 2 -- donde se para el jugador
 
 local Cenote = {}
 
--- Zonas donde se puso agua de Terrain (el agua no se borra sola con el cuarto)
-local zonasDeAgua: { { cf: CFrame, tam: Vector3 } } = {}
+-- Zonas donde se puso agua de Terrain, por templo ("Templo" o "TemploCarrera"):
+-- el agua no se borra sola con el cuarto
+local zonasDeAgua: { [string]: { { cf: CFrame, tam: Vector3 } } } = {}
 
--- La llama el Generador ANTES de armar un templo nuevo: vacía el agua vieja.
--- (Si se hiciera al destruirse el cuarto, el evento llega tarde y borra el agua nueva.)
-function Cenote.limpiar()
-	for _, z in ipairs(zonasDeAgua) do
+-- La llama el Generador ANTES de armar un templo nuevo: vacía el agua vieja de
+-- ESE templo (la del otro sigue). Si se hiciera al destruirse el cuarto, el
+-- evento llega tarde y borra el agua nueva.
+function Cenote.limpiar(clave: string)
+	for _, z in ipairs(zonasDeAgua[clave] or {}) do
 		workspace.Terrain:FillBlock(z.cf, z.tam + Vector3.new(4, 2, 0), Enum.Material.Air)
 	end
-	table.clear(zonasDeAgua)
+	zonasDeAgua[clave] = nil
 end
 local LARGO_AGUA = 5 + (COLUMNAS - 1) * SEPARACION + 3
 Cenote.largo = LARGO_AGUA + 3
@@ -91,7 +93,9 @@ function Cenote.construir(ctx, carpeta: Folder, x0: number)
 	local cfAgua = CFrame.new(xAgua, FONDO + altoAgua / 2, 0)
 	local tamAgua = Vector3.new(LARGO_AGUA - 2, altoAgua, W)
 	terreno:FillBlock(cfAgua, tamAgua, Enum.Material.Water)
-	table.insert(zonasDeAgua, { cf = cfAgua, tam = tamAgua })
+	local clave = ctx.templo.Name
+	zonasDeAgua[clave] = zonasDeAgua[clave] or {}
+	table.insert(zonasDeAgua[clave], { cf = cfAgua, tam = tamAgua })
 
 	-- Brillo azulado que sale del agua
 	local brillo = Util.pieza(carpeta, "BrilloAgua", Vector3.new(1, 1, 1), CFrame.new(xAgua, 2, 0), COLOR_AGUA, Enum.Material.SmoothPlastic)

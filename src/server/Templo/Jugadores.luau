@@ -318,10 +318,24 @@ function Jugadores.resumenSinLlegar(jugador: Player)
 	return { muertes = r.muertes, oro = r.oro }
 end
 
+-- Pone dónde reaparece el jugador (nil = en la Entrada) y su etapa en 0.
+-- La usa la carrera: al entrar al lobby, al salir a la pista y al volver.
+function Jugadores.fijarInicio(jugador: Player, cframe: CFrame?)
+	checkpointDe[jugador] = cframe
+	local stats = jugador:FindFirstChild("leaderstats")
+	if stats then
+		stats.Etapa.Value = 0
+	end
+end
+
 -- Ronda nueva: borra checkpoints y estadísticas y manda a todos a la entrada
+-- (menos a los que están en la carrera: esos siguen en lo suyo)
 function Jugadores.reiniciarRonda()
-	table.clear(checkpointDe)
 	for _, jugador in ipairs(Players:GetPlayers()) do
+		if jugador:GetAttribute("EnCarrera") then
+			continue
+		end
+		checkpointDe[jugador] = nil
 		rondaDe[jugador] = nuevaRonda()
 		local stats = jugador:FindFirstChild("leaderstats")
 		if stats then

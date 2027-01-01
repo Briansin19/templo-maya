@@ -1,5 +1,5 @@
 --[[
-	Templo Maya — v0.4 (6 retos por ronda, dificultad que sube)
+	Templo Maya — v0.6 (templo por rondas + modo carrera)
 	Va en: ServerScriptService como Script llamado "Templo",
 	con sus ModuleScripts hijos (Util, Jugadores, Generador y la carpeta Cuartos).
 
@@ -19,6 +19,7 @@ local Generador = require(script.Generador)
 local Sonidos = require(script.Sonidos)
 local Tienda = require(script.Tienda)
 local Records = require(script.Records)
+local Carrera = require(script.Carrera)
 
 local SEGUNDOS_ANTES_DE_REINICIAR = 15
 local SEGUNDOS_TEMBLOR = 5 -- al final de la cuenta: tiembla y caen piedras
@@ -89,6 +90,16 @@ end)
 Jugadores.iniciar()
 Tienda.iniciar()
 Sonidos.ambiente()
+Carrera.iniciar(Jugadores)
+
+-- Aviso solo para quien juega el templo normal (no para los de la carrera)
+local function avisoTemplo(texto: string, segundos: number)
+	for _, jugador in ipairs(Players:GetPlayers()) do
+		if not jugador:GetAttribute("EnCarrera") then
+			Util.aviso(texto, segundos, jugador)
+		end
+	end
+end
 
 local ronda = 0
 local templo: Folder? = nil
@@ -104,7 +115,7 @@ local function caenPiedras()
 	local rng = Random.new()
 	for _, jugador in ipairs(Players:GetPlayers()) do
 		local raiz = jugador.Character and jugador.Character:FindFirstChild("HumanoidRootPart") :: BasePart?
-		if raiz and templo then
+		if raiz and templo and not jugador:GetAttribute("EnCarrera") then
 			for _ = 1, 3 do
 				local d = rng:NextNumber(0.6, 1.4)
 				-- Justo bajo el techo, cerca del jugador y dentro del pasillo
@@ -142,6 +153,9 @@ local function mostrarTabla()
 		table.insert(lineas, "Nadie llegó al tesoro")
 	end
 	for _, jugador in ipairs(Players:GetPlayers()) do
+		if jugador:GetAttribute("EnCarrera") then
+			continue
+		end
 		local propias = table.clone(lineas)
 		local r = Jugadores.resumenSinLlegar(jugador)
 		if r then
@@ -166,7 +180,7 @@ local function alTerminar(jugador: Player, r: any?)
 		return
 	end
 	terminando = true
-	Util.aviso("¡" .. jugador.DisplayName .. " encontró el tesoro!", 5)
+	avisoTemplo("¡" .. jugador.DisplayName .. " encontró el tesoro!", 5)
 
 	-- El cliente (RondaCliente) muestra la cuenta y hace temblar la cámara
 	workspace:SetAttribute("DerrumbeEn", workspace:GetServerTimeNow() + SEGUNDOS_ANTES_DE_REINICIAR)
@@ -202,11 +216,12 @@ nuevaRonda = function()
 		jugadores = Jugadores,
 		alTerminar = alTerminar,
 		dificultad = dificultad,
+		portalCarrera = Carrera.portalEntrada,
 	})
 	Jugadores.reiniciarRonda()
 	task.delay(1.5, function()
 		local extra = if ronda > 1 then " (cada vez más difícil)" else ""
-		Util.aviso("Ronda " .. ronda .. ": encuentra el tesoro del templo" .. extra, 4)
+		avisoTemplo("Ronda " .. ronda .. ": encuentra el tesoro del templo" .. extra, 4)
 	end)
 end
 

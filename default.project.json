@@ -32,6 +32,9 @@
         },
         "CenoteCliente": {
           "$path": "src/client/CenoteCliente.client.luau"
+        },
+        "CarreraCliente": {
+          "$path": "src/client/CarreraCliente.client.luau"
         }
       }
     }

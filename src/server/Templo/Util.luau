@@ -90,8 +90,8 @@ local INCLINACION = math.rad(25)
 local LARGO_PALO = 2.4
 local ALTURA_SOPORTE = 8
 
-function Util.antorcha(padre: Instance, x: number, lado: number)
-	local W = Util.ANCHO
+function Util.antorcha(padre: Instance, x: number, lado: number, ancho: number?)
+	local W = ancho or Util.ANCHO
 	local modelo = Instance.new("Model")
 	modelo.Name = "Antorcha"
 	modelo.Parent = padre
@@ -228,8 +228,7 @@ local JUNTA = 0.12 -- separación entre losas (se ve la base oscura)
 -- tope queda en 1, igual que el piso liso de antes. Así las lanzas siguen
 -- escondidas y todo lo que se pone "sobre el piso" no cambia. Las juntas son
 -- poco hondas para que los pies no se hundan al pisarlas.
-local function pisoDeLosas(padre: Instance, x0: number, largo: number, rng: Random)
-	local W = Util.ANCHO
+local function pisoDeLosas(padre: Instance, x0: number, largo: number, rng: Random, W: number)
 	local C = Util.COLOR
 	Util.pieza(padre, "Piso", Vector3.new(largo, 0.97, W), CFrame.new(x0 + largo / 2, 0.485, 0), C.PIEDRA_OSCURA:Lerp(Color3.new(0, 0, 0), 0.4), Enum.Material.Limestone)
 
@@ -277,8 +276,8 @@ end
 
 -- Columna pegada a ambos muros en x (marca la unión entre cuartos).
 -- Sin piso (cenote) baja hasta el fondo y no lleva base, para no dar escalón.
-local function columnas(padre: Instance, x: number, sinPiso: boolean)
-	local W, H = Util.ANCHO, Util.ALTO
+local function columnas(padre: Instance, x: number, sinPiso: boolean, W: number)
+	local H = Util.ALTO
 	local C = Util.COLOR
 	local abajo = if sinPiso then -14 else 1 -- -14 = fondo del pozo del cenote
 	local arriba = H + 1
@@ -294,8 +293,7 @@ local function columnas(padre: Instance, x: number, sinPiso: boolean)
 end
 
 -- Friso bajo la cornisa: banda oscura con grecas escalonadas en zigzag
-local function friso(padre: Instance, x0: number, largo: number)
-	local W = Util.ANCHO
+local function friso(padre: Instance, x0: number, largo: number, W: number)
 	local C = Util.COLOR
 	local Y = 13.9
 	local PASO = 3 -- un escalón cada 3 studs (cada 2 eran demasiadas piezas en un templo largo)
@@ -362,16 +360,17 @@ end
 	  muroFinal = true     (pared al final, solo el último cuarto)
 	  sinEscombros = true  (no tirar piedritas en el piso, p. ej. donde hay losas)
   sinAntorchas = true  (cuarto oscuro: sin antorchas en los muros)
+  ancho = 36           (sala más ancha que el pasillo, p. ej. el lobby de la carrera)
 ]]
-function Util.sala(padre: Instance, x0: number, largo: number, opciones: { [string]: boolean }?)
+function Util.sala(padre: Instance, x0: number, largo: number, opciones: { [string]: any }?)
 	local op = opciones or {}
-	local W, H = Util.ANCHO, Util.ALTO
+	local W, H = op.ancho or Util.ANCHO, Util.ALTO
 	local C = Util.COLOR
 	local cx = x0 + largo / 2
 
 	local rng = Random.new()
 	if not op.sinPiso then
-		pisoDeLosas(padre, x0, largo, rng)
+		pisoDeLosas(padre, x0, largo, rng, W)
 	end
 	Util.pieza(padre, "MuroIzq", Vector3.new(largo, H, 2), CFrame.new(cx, H / 2 + 1, -W / 2 - 1), C.PIEDRA, Enum.Material.Sandstone)
 	Util.pieza(padre, "MuroDer", Vector3.new(largo, H, 2), CFrame.new(cx, H / 2 + 1, W / 2 + 1), C.PIEDRA, Enum.Material.Sandstone)
@@ -389,7 +388,7 @@ function Util.sala(padre: Instance, x0: number, largo: number, opciones: { [stri
 	for x = x0 + 10, x0 + largo - 5, 20 do
 		for _, lado in ipairs({ -1, 1 }) do
 			if not op.sinAntorchas then
-				Util.antorcha(padre, x, lado)
+				Util.antorcha(padre, x, lado, W)
 			end
 
 			-- Panel con un glifo tallado debajo de cada antorcha (así queda iluminado)
@@ -404,11 +403,11 @@ function Util.sala(padre: Instance, x0: number, largo: number, opciones: { [stri
 	end
 
 	-- Columnas en la unión con el cuarto anterior (y al final del último)
-	columnas(padre, x0, op.sinPiso == true)
+	columnas(padre, x0, op.sinPiso == true, W)
 	if op.muroFinal then
-		columnas(padre, x0 + largo, false)
+		columnas(padre, x0 + largo, false, W)
 	end
-	friso(padre, x0, largo)
+	friso(padre, x0, largo, W)
 
 	-- Vigas de piedra cruzando el techo: marcan la distancia y dan profundidad
 	for x = x0 + 5, x0 + largo - 1, 10 do
@@ -446,6 +445,21 @@ function Util.sala(padre: Instance, x0: number, largo: number, opciones: { [stri
 	end
 
 	Util.polvo(padre, Vector3.new(cx, H / 2 + 1, 0), Vector3.new(largo, H - 2, W - 2))
+end
+
+-- Tragaluz en el techo con luz de luna: aclara el centro de las salas anchas
+function Util.tragaluz(padre: Instance, x: number)
+	local panel = Util.pieza(padre, "Tragaluz", Vector3.new(7, 0.2, 7), CFrame.new(x, Util.ALTO + 0.95, 0), Color3.fromRGB(190, 210, 240), Enum.Material.Neon)
+	soloAdorno(panel)
+	panel.CastShadow = false
+	local foco = Util.pieza(padre, "FocoTragaluz", Vector3.new(0.2, 0.2, 0.2), CFrame.new(x, 13, 0), Color3.new(1, 1, 1), Enum.Material.SmoothPlastic)
+	foco.Transparency = 1
+	soloAdorno(foco)
+	local luz = Instance.new("PointLight")
+	luz.Color = Color3.fromRGB(200, 215, 245)
+	luz.Range = 32
+	luz.Brightness = 0.5
+	luz.Parent = foco
 end
 
 -- Aviso grande arriba de la pantalla (para todos, o para un jugador)

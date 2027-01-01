@@ -24,7 +24,7 @@ local CUARTOS_TRANQUILOS = { Entrada = true, Descanso = true, TesoroFinal = true
 local CUARTOS_CON_POZO = { Cenote = true, PisoDerrumbe = true, CuartoOscuro = true, PuenteColgante = true, ParedesCierran = true }
 -- Cuartos donde algo se mueve pegado a los muros: sin objetos (y sin
 -- vegetación en ParedesCierran, que quedaría atravesada por los muros)
-local SIN_OBJETOS = { ParedesCierran = true, Kukulkan = true }
+local SIN_OBJETOS = { ParedesCierran = true, Kukulkan = true, SalidaCarrera = true, MetaCarrera = true }
 local SIN_VEGETACION = { ParedesCierran = true }
 -- Cuartos donde la oscuridad es parte del reto: sin rayos de luz
 local CUARTOS_OSCUROS = { CuartoOscuro = true }
@@ -177,8 +177,7 @@ local function ponerFuego(modelo: Model)
 	luz.Parent = llama
 end
 
-local function objetos(carpeta: Instance, x0: number, largo: number, rng: Random, tranquilo: boolean)
-	local W = Util.ANCHO
+local function objetos(carpeta: Instance, x0: number, largo: number, rng: Random, tranquilo: boolean, W: number)
 	local libres = obstaculos(carpeta)
 	local cuantos = rng:NextInteger(2, if tranquilo then 4 else 3)
 	local puestos = 0
@@ -245,13 +244,40 @@ local function objetos(carpeta: Instance, x0: number, largo: number, rng: Random
 	end
 end
 
+-- Pone un modelo de ServerStorage/Modelos parado en el piso, en un lugar fijo.
+-- giro 0 = mira hacia -Z. Si el modelo no existe, no pone nada.
+function Ambiente.ponerModelo(padre: Instance, nombre: string, pie: Vector3, alto: number, giro: number, fuego: boolean?)
+	local base = plantilla(nombre)
+	if not base then
+		return
+	end
+	local modelo = base:Clone()
+	local _, tam = modelo:GetBoundingBox()
+	if tam.Y > 0 then
+		modelo:ScaleTo(modelo:GetScale() * alto / tam.Y)
+	end
+	local centro, tamFinal = modelo:GetBoundingBox()
+	local destino = CFrame.new(pie + Vector3.new(0, tamFinal.Y / 2, 0)) * CFrame.Angles(0, giro, 0)
+	modelo:PivotTo(destino * centro:ToObjectSpace(modelo:GetPivot()))
+	for _, d in ipairs(modelo:GetDescendants()) do
+		if d:IsA("BasePart") then
+			d.Anchored = true
+			d.CanTouch = false
+		end
+	end
+	if fuego then
+		ponerFuego(modelo)
+	end
+	modelo.Name = "Adorno_" .. nombre
+	modelo.Parent = padre
+end
+
 ----------------------------------------------------------------------
 -- Vegetación
 ----------------------------------------------------------------------
 
 -- Enredadera que baja por el muro: un tallo en zigzag con hojas
-local function enredadera(carpeta: Instance, x: number, lado: number, rng: Random)
-	local W = Util.ANCHO
+local function enredadera(carpeta: Instance, x: number, lado: number, rng: Random, W: number)
 	local z = lado * (W / 2 - 0.12)
 	local y = 15.2 -- sale de debajo de la cornisa
 	local fin = rng:NextNumber(4, 10)
@@ -299,8 +325,7 @@ local function raiz(carpeta: Instance, x: number, z: number, rng: Random)
 end
 
 -- Musgo: manchas planas sobre el zócalo y en el piso junto al muro
-local function musgo(carpeta: Instance, x: number, lado: number, rng: Random, conPiso: boolean)
-	local W = Util.ANCHO
+local function musgo(carpeta: Instance, x: number, lado: number, rng: Random, conPiso: boolean, W: number)
 	if not conPiso then
 		return -- el cenote no tiene zócalo ni piso
 	end
@@ -324,13 +349,12 @@ local function musgo(carpeta: Instance, x: number, lado: number, rng: Random, co
 	end
 end
 
-local function vegetacion(carpeta: Instance, x0: number, largo: number, rng: Random, conPiso: boolean)
-	local W = Util.ANCHO
+local function vegetacion(carpeta: Instance, x0: number, largo: number, rng: Random, conPiso: boolean, W: number)
 	-- Enredaderas: una cada ~8 studs, de un lado al azar, lejos de las columnas
 	for x = x0 + 3, x0 + largo - 3, 8 do
 		if rng:NextNumber() < 0.5 then
 			local lado = if rng:NextNumber() < 0.5 then -1 else 1
-			enredadera(carpeta, x + rng:NextNumber(-1.5, 1.5), lado, rng)
+			enredadera(carpeta, x + rng:NextNumber(-1.5, 1.5), lado, rng, W)
 		end
 	end
 	-- Raíces del techo, entre las vigas
@@ -339,7 +363,7 @@ local function vegetacion(carpeta: Instance, x0: number, largo: number, rng: Ran
 	end
 	-- Musgo
 	for _ = 1, math.floor(largo / 7) do
-		musgo(carpeta, x0 + rng:NextNumber(2.5, largo - 2.5), if rng:NextNumber() < 0.5 then -1 else 1, rng, conPiso)
+		musgo(carpeta, x0 + rng:NextNumber(2.5, largo - 2.5), if rng:NextNumber() < 0.5 then -1 else 1, rng, conPiso, W)
 	end
 end
 
@@ -347,8 +371,8 @@ end
 -- Rayo de luz por una grieta del techo
 ----------------------------------------------------------------------
 
-local function rayoDeLuz(carpeta: Instance, x0: number, largo: number, rng: Random)
-	local W, H = Util.ANCHO, Util.ALTO
+local function rayoDeLuz(carpeta: Instance, x0: number, largo: number, rng: Random, W: number)
+	local H = Util.ALTO
 	local x = x0 + rng:NextNumber(4, largo - 4)
 	local z = rng:NextNumber(-W / 4, W / 4)
 	local arriba = Vector3.new(x, H + 0.95, z)
@@ -382,8 +406,9 @@ end
 
 ----------------------------------------------------------------------
 
--- Se llama después de construir cada cuarto
-function Ambiente.decorar(carpeta: Instance, nombre: string, x0: number, largo: number, rng: Random)
+-- Se llama después de construir cada cuarto (ancho: solo si no es el del pasillo)
+function Ambiente.decorar(carpeta: Instance, nombre: string, x0: number, largo: number, rng: Random, ancho: number?)
+	local W = ancho or Util.ANCHO
 	local tranquilo = CUARTOS_TRANQUILOS[nombre] == true
 	local conPiso = not CUARTOS_CON_POZO[nombre]
 
@@ -391,13 +416,13 @@ function Ambiente.decorar(carpeta: Instance, nombre: string, x0: number, largo: 
 	-- (que no cuentan como obstáculo porque no tienen colisión ni son del reto).
 	-- hayPiso() ya evita los pozos, así que se intenta en todos los cuartos.
 	if not SIN_OBJETOS[nombre] then
-		objetos(carpeta, x0, largo, rng, tranquilo)
+		objetos(carpeta, x0, largo, rng, tranquilo, W)
 	end
 	if not SIN_VEGETACION[nombre] then
-		vegetacion(carpeta, x0, largo, rng, conPiso)
+		vegetacion(carpeta, x0, largo, rng, conPiso, W)
 	end
 	if conPiso and not CUARTOS_OSCUROS[nombre] and rng:NextNumber() < 0.4 then
-		rayoDeLuz(carpeta, x0, largo, rng)
+		rayoDeLuz(carpeta, x0, largo, rng, W)
 	end
 end
 

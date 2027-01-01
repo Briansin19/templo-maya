@@ -47,6 +47,8 @@ Sonidos.AMBIENTE_CUARTO = {
 	CuartoOscuro = { id = "rbxassetid://9118747853", volumen = 0.45 }, -- viento grave
 	PuenteColgante = { id = "rbxassetid://9120832471", volumen = 0.5 }, -- madera crujiendo
 	Kukulkan = { id = "rbxassetid://9119303588", volumen = 0.2 }, -- cascabel de serpiente
+	SalidaCarrera = { id = "rbxassetid://9114894515", volumen = 0.25 },
+	MetaCarrera = { id = "rbxassetid://9114894515", volumen = 0.25 },
 }
 
 -- Volumen base por sonido (0 a 1). Lo que no esté aquí usa 0.6.

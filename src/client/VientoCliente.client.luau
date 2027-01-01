@@ -15,14 +15,24 @@ local RunService = game:GetService("RunService")
 
 local jugador = Players.LocalPlayer
 
+-- Cuartos de los dos templos: el normal (Templo) y el de la carrera (TemploCarrera)
+local function todosLosCuartos(): { Instance }
+	local lista = {}
+	for _, nombre in ipairs({ "Templo", "TemploCarrera" }) do
+		local templo = workspace:FindFirstChild(nombre)
+		if templo then
+			for _, cuarto in ipairs(templo:GetChildren()) do
+				table.insert(lista, cuarto)
+			end
+		end
+	end
+	return lista
+end
+
 local SUBE = 0.25 -- segundos en que el empuje llega a su fuerza completa
 
 local function rafagaEn(x: number): (number, number, number, number)
-	local templo = workspace:FindFirstChild("Templo")
-	if not templo then
-		return 0, 0, 0, 0
-	end
-	for _, cuarto in ipairs(templo:GetChildren()) do
+	for _, cuarto in ipairs(todosLosCuartos()) do
 		local dir = cuarto:GetAttribute("RafagaDir")
 		local desde, hasta = cuarto:GetAttribute("Desde"), cuarto:GetAttribute("Hasta")
 		-- Solo sobre el puente (RafagaDesde/RafagaHasta), no en las orillas de piedra

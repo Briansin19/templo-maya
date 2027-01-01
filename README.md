@@ -2,7 +2,7 @@
 
 Juego de Roblox: explorar un templo maya con trampas, acertijos y tesoros.
 
-## Estado: v0.5 — 9 retos, sonidos por cuarto y récords globales
+## Estado: v0.6 — modo carrera multijugador
 Cada ronda se arma un templo nuevo:
 `Entrada → reto → reto → Descanso → reto → reto → Descanso → reto → reto → TesoroFinal`
 
@@ -24,6 +24,7 @@ Todos los cuartos tienen piso de losas (algunas partidas o con musgo), columnas 
 
 **Progreso guardado** (DataStore `TemploMaya_v1`): oro, tesoros encontrados, mejor tiempo y cosméticos. Al abrir el tesoro sale un resumen (tiempo, muertes, oro, récord); a quien no llegó le sale al derrumbarse el templo.
 **Sonidos de ambiente** por cuarto (`Sonidos.AMBIENTE_CUARTO`, los toca `AmbienteCliente` con la Audio API): selva en Entrada y Descanso, agua en el Cenote, viento en el CuartoOscuro, madera en el Puente, cascabel en Kukulkán.
+**Modo carrera** (`Carrera.luau`, 2 a 4 jugadores): portal naranja "CARRERA" a la izquierda de la puerta de la Entrada (salón de 36 de ancho) → lobby (`workspace.LobbyCarrera`, en X −240; sala de 36 de ancho con `Util.sala{ancho=...}`). Con 2 o más empieza una cuenta de 15 s (5 s si hay 4). **Cada corredor tiene su propia pista** (en `workspace.TemploCarrera`, desde X 6000, una cada 1500 studs, cuartos con prefijo `C1_`, `C2_`…): misma secuencia y misma semilla, así todas tienen los mismos retos y trampas y nadie estorba a nadie. Cada pista: `SalidaCarrera` (carriles y reja), 5 retos al azar con 2 descansos (dificultad 0.7) y `MetaCarrera` (arco, estandartes, pirámide con la copa de oro y confeti al llegar). Antes de salir, una **cinemática** recorre los retos de tu pista (2.5 s por toma, con franjas de cine y el nombre de cada reto); luego 3-2-1. Durante la carrera ves a los rivales como **fantasmas** de color dentro de tu pista (el servidor publica dónde va cada quien relativo a su pista cada 0.1 s). Posiciones en vivo, 30 s para los demás cuando llega el primero, podio con confeti en el lobby y oro por lugar (150/100/60/30; 10 si no llegas). Los del lobby y la pista (atributo `EnCarrera`) no ven el derrumbe ni las rondas del templo normal. La pantalla, la cinemática y los fantasmas los hace `CarreraCliente`. En Studio, `workspace.ProbarCarreraSolo = true` deja empezar con 1 jugador.
 **Récords globales** (`Records.luau`, OrderedDataStore `TemploMaya_MejoresTiempos_v1`, llave = UserId): tablero de piedra en la Entrada con los 10 mejores tiempos de todos los servidores. Las rondas de prueba de Studio (`ProbarRetos`) no guardan récord.
 **Tienda**: puesto del comerciante en la Entrada. Cosméticos que se compran con oro y se guardan: antorcha en la mano (150), aura de luciérnagas (250), estela dorada (300), máscara de jade (400), sombrero de explorador (500), capa de plumas de quetzal (600). El menú se cierra solo si te alejas del puesto.
 Modelos en `ServerStorage/Modelos` (viven en el lugar, no en git; si faltan, se usan piezas simples o no se ponen): `Antorcha`, `Sombrero`, `Mascara`, `Capa` (cosméticos) y `Vasija`, `Brasero`, `Estatua`, `CabezaSerpiente` (adornos). Todos con "arriba" = +Y y "frente" = -Z. Antorcha: PrimaryPart con la antorcha en +Y y los Attachments `Punta` y `Agarre`. Sombrero: PrimaryPart con la copa en +Y y un `HatAttachment`. Mientras traes el sombrero, los demás sombreros de tu avatar se esconden.
@@ -40,6 +41,7 @@ src/server/Templo/
   Tienda.luau           -> ModuleScript: catálogo, compras (validadas en el servidor) y cosméticos
   Ambiente.luau         -> ModuleScript: adornos, vegetación y rayos de luz de cada cuarto
   Records.luau          -> ModuleScript: mejores tiempos globales y el tablero de la Entrada
+  Carrera.luau          -> ModuleScript: modo carrera (portales, lobby, pista, posiciones, podio)
   Cuartos/              -> Folder con un ModuleScript por cuarto
 src/client/
   TiendaCliente.client.luau    -> LocalScript en StarterPlayer > StarterPlayerScripts: menú de la tienda
@@ -49,6 +51,7 @@ src/client/
   LucesCliente.client.luau     -> apaga luces lejanas (>110) y deja sombras solo cerca (<45), para rendimiento
   VientoCliente.client.luau    -> empuja a tu personaje durante las ráfagas del puente
   CenoteCliente.client.luau    -> estela que enseña el camino del cenote una vez
+  CarreraCliente.client.luau   -> carrera: estado, cinemática, 3-2-1, posiciones y fantasmas
 ```
 Para agregar un reto: crea `Cuartos/MiReto.luau` (con `largo` y `construir(ctx, carpeta, x0)`) y agrégalo a `RETOS` en `Generador.luau`.
 Para probar retos en Studio sin esperar al azar: `workspace:SetAttribute("ProbarRetos", "PiedraRodante,CuartoOscuro")` antes del playtest (solo funciona en Studio; bórralo después). Para probar la dificultad: `workspace:SetAttribute("ProbarDificultad", 1)`.

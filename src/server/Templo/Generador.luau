@@ -15,7 +15,7 @@ local Cuartos = script.Parent.Cuartos
 
 local Generador = {}
 
-local RETOS = {
+Generador.RETOS = {
 	"Lanzas",
 	"Acertijo",
 	"Cenote",
@@ -66,7 +66,7 @@ local function elegirSecuencia(rng: Random): { string }
 	local usados: { [string]: boolean } = {}
 	for i = 1, RETOS_POR_RONDA do
 		local opciones = {}
-		for _, reto in ipairs(RETOS) do
+		for _, reto in ipairs(Generador.RETOS) do
 			if reto ~= anterior and not usados[reto] then
 				table.insert(opciones, reto)
 			end
@@ -74,7 +74,7 @@ local function elegirSecuencia(rng: Random): { string }
 		if #opciones == 0 then
 			-- Ya salieron todos: se vale repetir, pero no el mismo seguido
 			table.clear(usados)
-			for _, reto in ipairs(RETOS) do
+			for _, reto in ipairs(Generador.RETOS) do
 				if reto ~= anterior then
 					table.insert(opciones, reto)
 				end
@@ -92,22 +92,40 @@ local function elegirSecuencia(rng: Random): { string }
 	return secuencia
 end
 
--- ctxBase trae: rng, jugadores, alTerminar, dificultad (0 a 1: sube con las rondas)
-function Generador.generar(ctxBase): Folder
-	-- Lo que los cuartos dejan fuera de su carpeta (p. ej. el agua de Terrain del
-	-- cenote) se limpia antes de armar el templo nuevo
+-- Quita lo que los cuartos de ese templo dejaron fuera de su carpeta
+-- (p. ej. el agua de Terrain del cenote)
+function Generador.limpiar(nombreTemplo: string)
 	for _, modulo in ipairs(Cuartos:GetChildren()) do
 		if modulo:IsA("ModuleScript") then
 			local cuarto = require(modulo)
 			if type(cuarto.limpiar) == "function" then
-				cuarto.limpiar()
+				cuarto.limpiar(nombreTemplo)
 			end
 		end
 	end
+end
 
-	local templo = Instance.new("Folder")
-	templo.Name = "Templo"
-	templo.Parent = workspace
+-- ctxBase trae: rng, jugadores, alTerminar, dificultad (0 a 1: sube con las rondas)
+-- y opcionalmente:
+--   nombre     carpeta en workspace ("Templo" por defecto; la carrera usa "TemploCarrera")
+--   xInicio    X donde empieza (0 por defecto; la carrera va lejos para no encimarse)
+--   secuencia  lista de cuartos ya elegida (si no, se elige al azar)
+--   portalCarrera  función que la Entrada usa para poner el portal de la carrera
+--   carpeta    carpeta ya hecha donde poner los cuartos (la carrera arma varias
+--              pistas en la misma carpeta; quien la pasa limpia antes)
+--   prefijo    antes del nombre de cada cuarto (p. ej. "C2_" para la pista 2)
+function Generador.generar(ctxBase): Folder
+	local nombreTemplo = ctxBase.nombre or "Templo"
+	local templo: Folder = ctxBase.carpeta
+	if not templo then
+		-- Lo que los cuartos dejan fuera de su carpeta (p. ej. el agua de Terrain
+		-- del cenote) se limpia antes de armar el templo nuevo
+		Generador.limpiar(nombreTemplo)
+		templo = Instance.new("Folder")
+		templo.Name = nombreTemplo
+		templo.Parent = workspace
+	end
+	local prefijo = ctxBase.prefijo or ""
 
 	local checkpoints = 0
 	local ctx = {
@@ -116,18 +134,19 @@ function Generador.generar(ctxBase): Folder
 		jugadores = ctxBase.jugadores,
 		alTerminar = ctxBase.alTerminar,
 		dificultad = ctxBase.dificultad or 0,
+		portalCarrera = ctxBase.portalCarrera,
 		siguienteCheckpoint = function(): number
 			checkpoints += 1
 			return checkpoints
 		end,
 	}
 
-	local secuencia = elegirSecuencia(ctx.rng)
-	local x = 0
+	local secuencia = ctxBase.secuencia or elegirSecuencia(ctx.rng)
+	local x = ctxBase.xInicio or 0
 	for i, nombre in ipairs(secuencia) do
 		local cuarto = require(Cuartos:FindFirstChild(nombre))
 		local carpeta = Instance.new("Folder")
-		carpeta.Name = string.format("%02d_%s", i, nombre)
+		carpeta.Name = prefijo .. string.format("%02d_%s", i, nombre)
 		-- Tramo del cuarto en X y su sonido de ambiente (los usan los scripts del cliente)
 		carpeta:SetAttribute("Desde", x)
 		carpeta:SetAttribute("Hasta", x + cuarto.largo)
@@ -139,14 +158,14 @@ function Generador.generar(ctxBase): Folder
 		carpeta.Parent = templo
 		cuarto.construir(ctx, carpeta, x)
 		-- Adornos: si algo falla aquí, el cuarto queda sin adornos pero la ronda sigue
-		local ok, err = pcall(Ambiente.decorar, carpeta, nombre, x, cuarto.largo, ctx.rng)
+		local ok, err = pcall(Ambiente.decorar, carpeta, nombre, x, cuarto.largo, ctx.rng, cuarto.ancho)
 		if not ok then
 			warn("[Ambiente] " .. nombre .. ": " .. tostring(err))
 		end
 		x += cuarto.largo
 	end
 
-	print("Templo generado: " .. table.concat(secuencia, " → "))
+	print(nombreTemplo .. (if prefijo ~= "" then " " .. prefijo else "") .. " generado: " .. table.concat(secuencia, " → "))
 	return templo
 end
 

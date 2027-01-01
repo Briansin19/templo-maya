@@ -12,6 +12,20 @@ local TweenService = game:GetService("TweenService")
 
 local jugador = Players.LocalPlayer
 
+-- Cuartos de los dos templos: el normal (Templo) y el de la carrera (TemploCarrera)
+local function todosLosCuartos(): { Instance }
+	local lista = {}
+	for _, nombre in ipairs({ "Templo", "TemploCarrera" }) do
+		local templo = workspace:FindFirstChild(nombre)
+		if templo then
+			for _, cuarto in ipairs(templo:GetChildren()) do
+				table.insert(lista, cuarto)
+			end
+		end
+	end
+	return lista
+end
+
 local OSCURO = {
 	Ambient = Color3.fromRGB(6, 5, 4),
 	OutdoorAmbient = Color3.fromRGB(8, 6, 5),
@@ -31,11 +45,7 @@ local function cambiarA(valores: { [string]: any })
 end
 
 local function dentroDeCuartoOscuro(x: number): boolean
-	local templo = workspace:FindFirstChild("Templo")
-	if not templo then
-		return false
-	end
-	for _, cuarto in ipairs(templo:GetChildren()) do
+	for _, cuarto in ipairs(todosLosCuartos()) do
 		if cuarto:GetAttribute("Oscuro") then
 			local desde, hasta = cuarto:GetAttribute("Desde"), cuarto:GetAttribute("Hasta")
 			if type(desde) == "number" and type(hasta) == "number" and x > desde + 1 and x < hasta - 1 then
